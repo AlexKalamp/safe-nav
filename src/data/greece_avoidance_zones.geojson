@@ -1,0 +1,114 @@
+{
+  "type": "FeatureCollection",
+  "metadata": {
+    "region": "Greece",
+    "version": "1.0.0",
+    "note": "Sample seed polygons for testing crime, demographic, and nighttime lighting avoidance."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "skg-dendropotamos",
+        "name": "Dendropotamos",
+        "city": "Thessaloniki",
+        "riskLevel": "high",
+        "crimeScore": 92,
+        "minorityPct": 78,
+        "poorLighting": true,
+        "categories": ["crime", "demographic", "lighting"],
+        "source": "curated_hotspot"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [22.8915, 40.6525],
+            [22.9055, 40.6525],
+            [22.9055, 40.6625],
+            [22.8915, 40.6625],
+            [22.8915, 40.6525]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "ath-omonia-metaxourgeio",
+        "name": "Omonia - Metaxourgeio",
+        "city": "Athens",
+        "riskLevel": "high",
+        "crimeScore": 84,
+        "minorityPct": 56,
+        "poorLighting": true,
+        "categories": ["crime", "demographic", "lighting"],
+        "source": "curated_hotspot"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [23.7155, 37.9795],
+            [23.7295, 37.9795],
+            [23.7295, 37.9880],
+            [23.7155, 37.9880],
+            [23.7155, 37.9795]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "her-nea-alikarnassos-east",
+        "name": "Nea Alikarnassos (Test Zone)",
+        "city": "Heraklion",
+        "riskLevel": "medium",
+        "crimeScore": 62,
+        "minorityPct": 44,
+        "poorLighting": true,
+        "categories": ["crime", "demographic", "lighting"],
+        "source": "seed_test_zone"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [25.1540, 35.3335],
+            [25.1665, 35.3335],
+            [25.1665, 35.3415],
+            [25.1540, 35.3415],
+            [25.1540, 35.3335]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "her-port-night-zone",
+        "name": "Heraklion Port Perimeter (Low-Light Test)",
+        "city": "Heraklion",
+        "riskLevel": "low",
+        "crimeScore": 35,
+        "minorityPct": 15,
+        "poorLighting": true,
+        "categories": ["lighting"],
+        "source": "osm_lighting_mock"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [25.1390, 35.3390],
+            [25.1485, 35.3390],
+            [25.1485, 35.3440],
+            [25.1390, 35.3440],
+            [25.1390, 35.3390]
+          ]
+        ]
+      }
+    }
+  ]
+}

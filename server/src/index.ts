@@ -1,0 +1,132 @@
+import { streetsQuery, unlitQuery } from '../../src/services/overpass/queries';
+
+/**
+ * Holds the API keys for the app and caches street data. Coordinates pass through in request
+ * bodies and are never logged; cache keys are hashes.
+ */
+export interface Env {
+  ORS_API_KEY: string;
+  GEOAPIFY_API_KEY: string;
+  RATE_LIMITER: { limit(options: { key: string }): Promise<{ success: boolean }> };
+}
+
+export interface Context {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
+const ORS_URL = 'https://api.heigit.org/openrouteservice/v2/directions';
+const GEOAPIFY_URL = 'https://api.geoapify.com/v1/geocode/autocomplete';
+const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+const PROFILES = new Set(['foot-walking', 'driving-car']);
+const SEARCH_PARAMS = ['text', 'lang', 'limit', 'format', 'filter', 'bias'];
+const MAX_BODY_BYTES = 300_000;
+const STREET_DATA_TTL_S = 86_400;
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+/** Passes on status and body, which the app uses to explain errors, but no upstream headers. */
+const relay = async (upstream: Response) =>
+  new Response(await upstream.text(), {
+    status: upstream.status,
+    headers: { 'Content-Type': upstream.headers.get('Content-Type') ?? 'application/json' },
+  });
+
+async function readBody(request: Request): Promise<Record<string, unknown> | null> {
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) return null;
+  try {
+    const body: unknown = JSON.parse(text);
+    return typeof body === 'object' && body !== null && !Array.isArray(body) ? { ...body } : null;
+  } catch {
+    return null;
+  }
+}
+
+async function directions(request: Request, profile: string, env: Env): Promise<Response> {
+  const body = await readBody(request);
+  if (!PROFILES.has(profile) || !body) return json(400, { error: 'Invalid request' });
+  return relay(
+    await fetch(`${ORS_URL}/${profile}/geojson`, {
+      method: 'POST',
+      headers: { Authorization: env.ORS_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+async function autocomplete(url: URL, env: Env): Promise<Response> {
+  const text = url.searchParams.get('text') ?? '';
+  if (text.length < 3 || text.length > 200) return json(400, { error: 'Invalid request' });
+  const params = new URLSearchParams({ apiKey: env.GEOAPIFY_API_KEY });
+  for (const name of SEARCH_PARAMS) {
+    const value = url.searchParams.get(name);
+    if (value) params.set(name, value);
+  }
+  return relay(await fetch(`${GEOAPIFY_URL}?${params}`));
+}
+
+async function streetData(request: Request, kind: string, context: Context): Promise<Response> {
+  const body = await readBody(request);
+  let query: string;
+  try {
+    query = kind === 'unlit' ? unlitQuery(body?.bbox) : streetsQuery(body?.lines);
+  } catch {
+    return json(400, { error: 'Invalid request' });
+  }
+
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(query));
+  const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const cacheKey = new Request(`https://street-data.safenav.invalid/${hash}`);
+  const cache = await caches.open('street-data');
+  const cached = await cache.match(cacheKey);
+  if (cached) return cached;
+
+  // The app stops waiting before a slow Overpass answer arrives. Finishing anyway fills the cache
+  // for the next attempt.
+  const work = fetchStreetData(query, cache, cacheKey);
+  context.waitUntil(work.catch(() => undefined));
+  return work;
+}
+
+async function fetchStreetData(query: string, cache: Cache, cacheKey: Request): Promise<Response> {
+  const upstream = await fetch(OVERPASS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'SafeNav/1.0' },
+    body: `data=${encodeURIComponent(query)}`,
+  });
+  if (!upstream.ok) return json(502, { error: 'Street data unavailable' });
+  const data: unknown = await upstream.json();
+  // Overpass reports time-outs as a 200 with a remark. Caching that would hide streets for a day.
+  if (typeof data !== 'object' || data === null || 'remark' in data) {
+    return json(502, { error: 'Street data unavailable' });
+  }
+  const response = json(200, data);
+  response.headers.set('Cache-Control', `public, max-age=${STREET_DATA_TTL_S}`);
+  await cache.put(cacheKey, response.clone());
+  return response;
+}
+
+export default {
+  async fetch(request: Request, env: Env, context: Context): Promise<Response> {
+    const key = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+    const { success } = await env.RATE_LIMITER.limit({ key });
+    if (!success) return json(429, { error: 'Too many requests' });
+
+    const url = new URL(request.url);
+    const [, area, name, ...rest] = url.pathname.split('/');
+    try {
+      if (rest.length === 0) {
+        if (request.method === 'POST' && area === 'directions' && name) return await directions(request, name, env);
+        if (request.method === 'GET' && area === 'autocomplete' && !name) return await autocomplete(url, env);
+        if (request.method === 'POST' && area === 'overpass' && (name === 'unlit' || name === 'streets')) {
+          return await streetData(request, name, context);
+        }
+      }
+      return json(404, { error: 'Not found' });
+    } catch (error) {
+      console.error('Upstream request failed', error instanceof Error ? error.name : 'unknown');
+      return json(502, { error: 'Upstream unavailable' });
+    }
+  },
+};
