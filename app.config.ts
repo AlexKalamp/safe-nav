@@ -1,5 +1,8 @@
 import type { ExpoConfig } from 'expo/config';
 
+// Printed by `npx eas-cli@latest init`, which cannot edit a TypeScript config itself. Not a secret.
+const EAS_PROJECT_ID: string = '';
+
 const config: ExpoConfig = {
   name: 'SafeNav',
   slug: 'safenav',
@@ -10,6 +13,8 @@ const config: ExpoConfig = {
   ios: {
     supportsTablet: true,
     bundleIdentifier: 'com.safenav.app',
+    // The app only uses HTTPS through the system, which Apple exempts.
+    config: { usesNonExemptEncryption: false },
     infoPlist: {
       CFBundleLocalizations: ['en', 'el'],
       // Spoken directions while the phone is locked. expo-location adds 'location'.
@@ -25,6 +30,7 @@ const config: ExpoConfig = {
       monochromeImage: './assets/android-icon-monochrome.png',
     },
   },
+  extra: EAS_PROJECT_ID ? { eas: { projectId: EAS_PROJECT_ID } } : {},
   plugins: [
     // OpenFreeMap styles are loaded at runtime, so no map key is configured here.
     '@maplibre/maplibre-react-native',

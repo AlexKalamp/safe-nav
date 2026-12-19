@@ -19,6 +19,30 @@ MapLibre is native code, so the app needs a development build. Expo Go won't run
 Keys in `.env` can be extracted from a built app. Deploy the proxy in [server/](server/README.md) and set
 `EXPO_PUBLIC_API_BASE_URL` instead.
 
+## Builds for testers
+
+Builds run on Expo's servers (EAS). Set up once:
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest init     # paste the printed ID into EAS_PROJECT_ID in app.config.ts
+npx eas-cli@latest env:set --environment preview --name EXPO_PUBLIC_ORS_API_KEY --visibility sensitive
+```
+
+`.env` is not uploaded, so every value the app needs has to be set with `env:set`. Use
+`EXPO_PUBLIC_API_BASE_URL` instead of the key once the proxy is deployed.
+
+```bash
+# Android: an APK to share by link
+npx eas-cli@latest build --platform android --profile preview
+
+# iPhone: uploads to TestFlight. Needs a paid Apple Developer account
+npx eas-cli@latest build --platform ios --profile testflight --auto-submit
+```
+
+Keep the signing keys EAS creates. Without the Android key, testers would have to uninstall the
+app before they could install an update.
+
 ## Checks
 
 ```bash
