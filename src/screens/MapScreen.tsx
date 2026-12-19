@@ -1,0 +1,306 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BackHandler, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { IconButton } from '../components/IconButton';
+import { MapCanvas } from '../components/MapCanvas';
+import { NavigationOverlay } from '../components/NavigationOverlay';
+import { RouteSheet } from '../components/RouteSheet';
+import { SafetySheet } from '../components/SafetySheet';
+import { SearchBar } from '../components/SearchBar';
+import { ZoneSheet } from '../components/ZoneSheet';
+import { DEFAULT_CENTER } from '../config/map';
+import { useIsNight } from '../hooks/useIsNight';
+import { useLocation } from '../hooks/useLocation';
+import { useNavigation } from '../hooks/useNavigation';
+import { usePlaces } from '../hooks/usePlaces';
+import { useTrip } from '../hooks/useTrip';
+import type { TranslationKey } from '../i18n';
+import type { AvoidanceZone } from '../services/avoidance';
+import type { Fix, RerouteResult } from '../services/navigation/session';
+import { pickReroute, RoutingError, type EvaluatedRoute, type Place, type RouteKind } from '../services/routing';
+import { samePlace } from '../state/placesModel';
+import { useSettings } from '../state/settings';
+import { shadow } from '../theme';
+import type { LngLat } from '../types';
+import { SettingsScreen } from './SettingsScreen';
+
+export function MapScreen() {
+  const { settings, t, colors } = useSettings();
+  const insets = useSafeAreaInsets();
+  const [navRoute, setNavRoute] = useState<EvaluatedRoute | null>(null);
+  const { fix, setFix, status: locationStatus } = useLocation(navRoute !== null);
+  const night = useIsNight(fix?.coordinates ?? DEFAULT_CENTER);
+  const trip = useTrip(settings, settings.lighting === 'on' || (settings.lighting === 'auto' && night));
+  const { places, toggleSaved, addRecent, clearRecent } = usePlaces();
+  /** A start point other than the current location. Such trips can be previewed, not navigated. */
+  const [customOrigin, setCustomOrigin] = useState<Place | null>(null);
+  const [choosingOrigin, setChoosingOrigin] = useState(false);
+  const [zoneId, setZoneId] = useState<string | null>(null);
+  const [safetyOpen, setSafetyOpen] = useState(false);
+  const { destination, state, plan, fetchPlan, clear, setDestination, activeZones } = trip;
+  const [selected, setSelected] = useState<RouteKind>('safest');
+  const [showZones, setShowZones] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [fitKey, setFitKey] = useState(0);
+  const [recenterKey, setRecenterKey] = useState(0);
+
+  const here = fix?.coordinates ?? null;
+  const origin = customOrigin?.coordinates ?? here;
+  const hasOrigin = origin !== null;
+
+  // Plans when a destination is chosen and re-plans when routing settings change.
+  useEffect(() => {
+    if (!destination || !origin || navRoute) return;
+    void plan(origin, destination.coordinates);
+    // The origin is read once per plan so GPS drift does not trigger new requests.
+  }, [destination, plan, hasOrigin, customOrigin]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const planReady = state.status === 'ready' ? state.plan : null;
+  // The street comparison updates the same trip, so it must not undo the user's choice.
+  const planId = planReady?.fastest.geometry;
+  useEffect(() => {
+    if (!planReady) return;
+    setSelected(planReady.safest ? 'safest' : 'fastest');
+    setFitKey((k) => k + 1);
+  }, [planId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const routes = useMemo(
+    () => (planReady ? [planReady.safest, planReady.lit, planReady.fastest].filter((r): r is EvaluatedRoute => r !== null) : []),
+    [planReady],
+  );
+  const chosen = routes.find((r) => r.kind === selected) ?? routes[0] ?? null;
+
+  const notices = useMemo(() => {
+    const keys: TranslationKey[] = [];
+    if (!planReady) return keys;
+    if (planReady.safestError === 'too-long') keys.push('safestTooLong');
+    else if (planReady.safestError) keys.push('noSafest');
+    if (planReady.endpointZones.length > 0) keys.push('endpointZone');
+    if (trip.lightingFailed) keys.push('lightingFailed');
+    if (trip.crimeFailed) keys.push('crimeFailed');
+    if (trip.compareState === 'failed') keys.push('compareFailed');
+    if (customOrigin) keys.push('previewHint');
+    return keys;
+  }, [customOrigin, planReady, trip.compareState, trip.crimeFailed, trip.lightingFailed]);
+
+  const reroute = useCallback(
+    async (from: LngLat): Promise<RerouteResult> => {
+      if (!destination) return { ok: false, code: 'unknown' };
+      try {
+        const next = await fetchPlan(from, destination.coordinates, true);
+        if (!next) return { ok: false, code: 'unknown' };
+        // Only someone who picked the fastest route over an avoiding one accepts flagged areas.
+        const avoidZones = chosen?.kind !== 'fastest' || !planReady?.safest;
+        return { ok: true, ...pickReroute(next.plan, { avoidZones, preferLit: chosen?.kind === 'lit' }) };
+      } catch (error) {
+        return { ok: false, code: error instanceof RoutingError ? error.code : 'unknown' };
+      }
+    },
+    [chosen, destination, fetchPlan, planReady],
+  );
+
+  const endNavigation = useCallback(() => {
+    setNavRoute(null);
+    clear();
+  }, [clear]);
+
+  const closeTrip = useCallback(() => {
+    clear();
+    setCustomOrigin(null);
+    setChoosingOrigin(false);
+  }, [clear]);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (safetyOpen) setSafetyOpen(false);
+      else if (zoneId) setZoneId(null);
+      else if (navRoute) endNavigation();
+      else if (choosingOrigin) setChoosingOrigin(false);
+      else if (destination) closeTrip();
+      else return false;
+      return true;
+    });
+    return () => sub.remove();
+  }, [choosingOrigin, closeTrip, destination, endNavigation, navRoute, safetyOpen, zoneId]);
+
+  const setPoint = (place: Place) => {
+    if (choosingOrigin) {
+      setCustomOrigin(place);
+      setChoosingOrigin(false);
+    } else {
+      setDestination(place);
+    }
+  };
+  const selectPlace = (place: Place) => {
+    addRecent(place);
+    setPoint(place);
+  };
+  const zone = activeZones.find((z) => z.properties.id === zoneId) ?? null;
+
+  return (
+    <View style={styles.screen}>
+      <MapCanvas
+        zones={activeZones}
+        showZones={showZones}
+        routes={navRoute ? [navRoute] : routes}
+        selected={navRoute?.kind ?? chosen?.kind ?? selected}
+        destination={destination?.coordinates ?? null}
+        showUser={locationStatus === 'granted'}
+        navigating={navRoute !== null}
+        fitKey={fitKey}
+        recenterKey={recenterKey}
+        userPosition={here}
+        onLongPress={(lngLat) =>
+          !navRoute && setPoint({ id: lngLat.join(','), title: t('droppedPin'), subtitle: '', coordinates: lngLat })
+        }
+        onZonePress={(id) => !navRoute && setZoneId(id)}
+      />
+
+      {navRoute ? (
+        <ActiveNavigation
+          initialRoute={navRoute}
+          zones={activeZones}
+          requestRoute={reroute}
+          onFix={setFix}
+          onRouteChange={setNavRoute}
+          destination={destination?.title ?? t('droppedPin')}
+          position={here}
+          safetyOpen={safetyOpen}
+          onSafetyChange={setSafetyOpen}
+          onEnd={endNavigation}
+        />
+      ) : (
+        <>
+          <View style={[styles.top, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
+            <SearchBar
+              key={choosingOrigin ? 'origin' : 'destination'}
+              placeholder={t(choosingOrigin ? 'startPlaceholder' : 'searchPlaceholder')}
+              places={places}
+              autoFocus={choosingOrigin}
+              onMyLocation={
+                choosingOrigin
+                  ? () => {
+                      setCustomOrigin(null);
+                      setChoosingOrigin(false);
+                    }
+                  : undefined
+              }
+              onClearRecent={clearRecent}
+              near={here ?? DEFAULT_CENTER}
+              selected={choosingOrigin ? null : destination}
+              onSelect={selectPlace}
+              onClear={choosingOrigin ? () => undefined : closeTrip}
+              onOpenSettings={() => setSettingsOpen(true)}
+            />
+            <View style={styles.fabs} pointerEvents="box-none">
+              <IconButton
+                icon={showZones ? 'layers' : 'layers-clear'}
+                label={showZones ? t('hideZones') : t('showZones')}
+                active={showZones}
+                onPress={() => setShowZones((v) => !v)}
+              />
+              <IconButton icon="health-and-safety" label={t('safety')} onPress={() => setSafetyOpen(true)} />
+              {here && <IconButton icon="my-location" label={t('recenter')} onPress={() => setRecenterKey((k) => k + 1)} />}
+            </View>
+          </View>
+
+          {destination && !origin && !choosingOrigin && (
+            <View style={[styles.prompt, shadow, { backgroundColor: colors.surface, bottom: insets.bottom + 16 }]}>
+              <Text style={[styles.promptText, { color: colors.text }]}>
+                {locationStatus === 'denied' ? t('locationNeeded') : t('locationWaiting')}
+              </Text>
+              {locationStatus === 'denied' && (
+                <Pressable onPress={() => void Linking.openSettings()} accessibilityRole="button">
+                  <Text style={[styles.promptAction, { color: colors.primary }]}>{t('openSettings')}</Text>
+                </Pressable>
+              )}
+              <Pressable onPress={() => setChoosingOrigin(true)} accessibilityRole="button">
+                <Text style={[styles.promptAction, { color: colors.primary }]}>{t('chooseStart')}</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {destination && origin && !choosingOrigin && (
+            <RouteSheet
+              destinationName={destination.title}
+              originName={customOrigin?.title ?? null}
+              saved={places.saved.some((p) => samePlace(p, destination))}
+              onToggleSaved={() => toggleSaved(destination)}
+              onChangeOrigin={() => setChoosingOrigin(true)}
+              trip={state}
+              compareState={trip.compareState}
+              selected={chosen?.kind ?? 'fastest'}
+              notices={notices}
+              onSelect={setSelected}
+              onStart={() => {
+                if (customOrigin) setCustomOrigin(null);
+                else if (chosen) setNavRoute(chosen);
+              }}
+              onRetry={() => void plan(origin, destination.coordinates)}
+              onClose={closeTrip}
+            />
+          )}
+          {zone && <ZoneSheet zone={zone} onClose={() => setZoneId(null)} />}
+          {safetyOpen && <SafetySheet position={here} trip={null} onClose={() => setSafetyOpen(false)} />}
+        </>
+      )}
+
+      <Modal visible={settingsOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSettingsOpen(false)}>
+        <SettingsScreen onClose={() => setSettingsOpen(false)} />
+      </Modal>
+    </View>
+  );
+
+}
+
+interface ActiveNavigationProps {
+  initialRoute: EvaluatedRoute;
+  zones: AvoidanceZone[];
+  requestRoute: (from: LngLat) => Promise<RerouteResult>;
+  onFix: (fix: Fix) => void;
+  onRouteChange: (route: EvaluatedRoute) => void;
+  destination: string;
+  position: LngLat | null;
+  safetyOpen: boolean;
+  onSafetyChange: (open: boolean) => void;
+  onEnd: () => void;
+}
+
+function ActiveNavigation(props: ActiveNavigationProps) {
+  const { destination, position, safetyOpen, onSafetyChange, onEnd, ...options } = props;
+  const { settings, t } = useSettings();
+  const navigation = useNavigation({ ...options, settings, t });
+  const { progress, route } = navigation;
+  return (
+    <>
+      <NavigationOverlay
+        {...navigation}
+        onRetryReroute={navigation.retryReroute}
+        onOpenSafety={() => onSafetyChange(true)}
+        onEnd={onEnd}
+      />
+      {safetyOpen && (
+        <SafetySheet
+          position={position}
+          trip={{
+            destination,
+            mode: settings.mode,
+            position,
+            remainingS: progress?.remainingS ?? route.durationS,
+            arrived: progress?.arrived ?? false,
+          }}
+          onClose={() => onSafetyChange(false)}
+        />
+      )}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, gap: 12 },
+  fabs: { alignItems: 'flex-end', paddingHorizontal: 12, gap: 10 },
+  prompt: { position: 'absolute', left: 16, right: 16, borderRadius: 18, padding: 16, gap: 10 },
+  promptText: { fontSize: 16 },
+  promptAction: { fontWeight: '600', fontSize: 16 },
+});
