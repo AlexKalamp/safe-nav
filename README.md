@@ -43,6 +43,31 @@ npx eas-cli@latest build --platform ios --profile testflight --auto-submit
 Keep the signing keys EAS creates. Without the Android key, testers would have to uninstall the
 app before they could install an update.
 
+### Builds on GitHub, without Expo or a paid Apple account
+
+Two workflows build the app and add it to the repo's Releases tab. Builds of the same commit share
+one release.
+
+1. In the GitHub repo, open Settings > Secrets and variables > Actions and add
+   `EXPO_PUBLIC_ORS_API_KEY`, or `EXPO_PUBLIC_API_BASE_URL` once the proxy is deployed.
+2. Open Actions, choose "Android sideload build" or "iOS sideload build", then Run workflow.
+3. Download `SafeNav.apk` or `SafeNav.ipa` from Releases.
+
+The `.ipa` is unsigned. AltStore Classic or SideStore signs it with a free Apple ID, and it stops
+opening after 7 days unless they refresh it.
+
+The `.apk` is signed with Android's public test key until you add your own. Do that before sharing
+it widely, because anyone can sign an update with the test key, and changing keys later means
+testers must uninstall first:
+
+```bash
+keytool -genkeypair -v -keystore safenav.keystore -alias safenav -keyalg RSA -keysize 4096 -validity 10000
+base64 -i safenav.keystore | pbcopy
+```
+
+Save the copied text as the secret `ANDROID_KEYSTORE_BASE64` and the password as
+`ANDROID_KEYSTORE_PASSWORD`. Keep the file and password somewhere safe outside the repo.
+
 ## Checks
 
 ```bash
