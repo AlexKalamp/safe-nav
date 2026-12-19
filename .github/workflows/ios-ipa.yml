@@ -1,0 +1,136 @@
+# Builds an unsigned .ipa for AltStore Classic or SideStore, which sign it on install, and adds
+# it to the Releases tab. The Android build of the same commit goes to the same release.
+# Started by hand only: macOS runners use up included minutes about ten times faster.
+name: iOS sideload build
+
+on:
+  workflow_dispatch:
+    inputs:
+      sample_zones:
+        description: Include the sample crime areas (test data with no real source)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-sideload
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    env:
+      # Compiled into the app, so anyone with the .ipa can extract them.
+      EXPO_PUBLIC_API_BASE_URL: ${{ secrets.EXPO_PUBLIC_API_BASE_URL }}
+      EXPO_PUBLIC_ORS_API_KEY: ${{ secrets.EXPO_PUBLIC_ORS_API_KEY }}
+      EXPO_PUBLIC_GEOAPIFY_API_KEY: ${{ secrets.EXPO_PUBLIC_GEOAPIFY_API_KEY }}
+      EXPO_PUBLIC_CRIME_FEED_URL: ${{ secrets.EXPO_PUBLIC_CRIME_FEED_URL }}
+      EXPO_PUBLIC_SAMPLE_ZONES: ${{ inputs.sample_zones }}
+    steps:
+      - name: Check routing is configured
+        run: |
+          if [ -z "$EXPO_PUBLIC_ORS_API_KEY" ] && [ -z "$EXPO_PUBLIC_API_BASE_URL" ]; then
+            echo "::error::Add the EXPO_PUBLIC_ORS_API_KEY secret under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Name the release
+        id: tag
+        run: echo "tag=v$(node -p "require('./package.json').version")-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - run: npm ci
+
+      - name: Typecheck and test
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Generate the Xcode project
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install pods
+        run: pod install
+        working-directory: ios
+
+      - name: Build without signing
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace ios/SafeNav.xcworkspace \
+            -scheme SafeNav \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tee xcodebuild.log | grep -E "error:|warning: .*SafeNav|BUILD" || { tail -80 xcodebuild.log; exit 1; }
+
+      - name: Package the .ipa
+        run: |
+          app=build/Build/Products/Release-iphoneos/SafeNav.app
+          # Without the bundle or the routing setting, the app would install but not work.
+          test -s "$app/main.jsbundle"
+          grep -aqF "${EXPO_PUBLIC_API_BASE_URL:-$EXPO_PUBLIC_ORS_API_KEY}" "$app/main.jsbundle" || {
+            echo "::error::The routing setting did not reach the app bundle."
+            exit 1
+          }
+          mkdir -p Payload
+          cp -R "$app" Payload/
+          zip -qry SafeNav.ipa Payload
+          ls -lh SafeNav.ipa
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SafeNav-ipa
+          path: SafeNav.ipa
+          if-no-files-found: error
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: xcodebuild-log
+          path: xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Separate job, so only this step and no package code can write to the repository.
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: SafeNav-ipa
+
+      - name: Add to the Releases tab
+        run: |
+          # The other platform's build may already have created this release.
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "SafeNav $TAG" \
+            --prerelease \
+            --notes "Test builds for sideloading. Android: open the .apk on the phone. iPhone: open the .ipa in AltStore Classic or SideStore. These files contain the API settings, so share them only with people you trust." \
+            || gh release view "$TAG" > /dev/null
+          gh release upload "$TAG" SafeNav.ipa --clobber

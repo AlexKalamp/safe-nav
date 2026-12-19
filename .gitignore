@@ -46,3 +46,4 @@ yarn-error.*
 !.env.example
 .wrangler/
 .dev.vars
+*.keystore
