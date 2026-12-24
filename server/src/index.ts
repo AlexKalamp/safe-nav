@@ -92,16 +92,22 @@ async function streetData(request: Request, kind: string, context: Context): Pro
 }
 
 async function fetchStreetData(query: string, cache: Cache, cacheKey: Request): Promise<Response> {
-  const upstream = await fetch(OVERPASS_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'SafeNav/1.0' },
-    body: `data=${encodeURIComponent(query)}`,
-  });
-  if (!upstream.ok) return json(502, { error: 'Street data unavailable' });
-  const data: unknown = await upstream.json();
+  let upstream: Response;
+  try {
+    upstream = await fetch(OVERPASS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'SafeNav/1.0' },
+      body: `data=${encodeURIComponent(query)}`,
+    });
+  } catch {
+    return json(502, { error: 'Street data unavailable', reason: 'network' });
+  }
+  // The reason says why, without any of the request, so failures can be told apart from outside.
+  if (!upstream.ok) return json(502, { error: 'Street data unavailable', reason: `http-${upstream.status}` });
+  const data: unknown = await upstream.json().catch(() => null);
   // Overpass reports time-outs as a 200 with a remark. Caching that would hide streets for a day.
   if (typeof data !== 'object' || data === null || 'remark' in data) {
-    return json(502, { error: 'Street data unavailable' });
+    return json(502, { error: 'Street data unavailable', reason: data ? 'remark' : 'not-json' });
   }
   const response = json(200, data);
   response.headers.set('Cache-Control', `public, max-age=${STREET_DATA_TTL_S}`);
