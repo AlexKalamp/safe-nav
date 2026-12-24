@@ -8,6 +8,8 @@ export interface Env {
   ORS_API_KEY: string;
   GEOAPIFY_API_KEY: string;
   RATE_LIMITER: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  /** The web app from `npx expo export --platform web`. Absent when only the API is deployed. */
+  ASSETS?: { fetch(request: Request): Promise<Response> };
 }
 
 export interface Context {
@@ -109,12 +111,17 @@ async function fetchStreetData(query: string, cache: Cache, cacheKey: Request): 
 
 export default {
   async fetch(request: Request, env: Env, context: Context): Promise<Response> {
+    const url = new URL(request.url);
+    // The web app calls /api/...; phone builds may use the same paths without the prefix.
+    const isApi = url.pathname === '/api' || url.pathname.startsWith('/api/');
+    if (env.ASSETS && !isApi) return env.ASSETS.fetch(request);
+
     const key = request.headers.get('CF-Connecting-IP') ?? 'unknown';
     const { success } = await env.RATE_LIMITER.limit({ key });
     if (!success) return json(429, { error: 'Too many requests' });
 
-    const url = new URL(request.url);
-    const [, area, name, ...rest] = url.pathname.split('/');
+    const path = isApi ? url.pathname.slice('/api'.length) : url.pathname;
+    const [, area, name, ...rest] = path.split('/');
     try {
       if (rest.length === 0) {
         if (request.method === 'POST' && area === 'directions' && name) return await directions(request, name, env);

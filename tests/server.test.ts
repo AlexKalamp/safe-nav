@@ -79,3 +79,16 @@ test('enforces the rate limit', async () => {
   assert.equal((await response).status, 429);
   assert.equal(requests.length, 0);
 });
+
+test('serves the web app, and the API under /api', async () => {
+  const served: string[] = [];
+  const assets = { fetch: async (request: Request) => (served.push(new URL(request.url).pathname), new Response('<html>')) };
+  globalThis.fetch = async () => Response.json({ results: [] });
+  const env: Env = { ORS_API_KEY: 'k', GEOAPIFY_API_KEY: 'g', RATE_LIMITER: { limit: async () => ({ success: true }) }, ASSETS: assets };
+  const get = (path: string) => worker.fetch(new Request(`https://safenav.test${path}`), env, { waitUntil: () => undefined });
+
+  assert.equal(await (await get('/')).text(), '<html>');
+  assert.equal((await get('/api/autocomplete?text=Rotonda')).status, 200);
+  assert.equal((await get('/api/nothing')).status, 404);
+  assert.deepEqual(served, ['/']);
+});

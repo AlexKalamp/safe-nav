@@ -30,6 +30,12 @@ const config: ExpoConfig = {
       monochromeImage: './assets/android-icon-monochrome.png',
     },
   },
+  web: {
+    // One page, served by the Worker in server/. See README.md, "Web app".
+    output: 'single',
+    bundler: 'metro',
+    favicon: './assets/favicon.png',
+  },
   extra: EAS_PROJECT_ID ? { eas: { projectId: EAS_PROJECT_ID } } : {},
   plugins: [
     // OpenFreeMap styles are loaded at runtime, so no map key is configured here.

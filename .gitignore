@@ -47,3 +47,6 @@ yarn-error.*
 .wrangler/
 .dev.vars
 *.keystore
+
+# Copied from node_modules by npm run build:web
+public/maplibre-gl-worker.mjs

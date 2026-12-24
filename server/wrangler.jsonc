@@ -1,9 +1,17 @@
 {
-  "name": "safenav-api",
+  "name": "safenav",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   // Invocation logs would record search text in URLs.
   "observability": { "enabled": false },
+  // The web app. Build it first, from the project folder: npx expo export --platform web
+  // Files are served directly; only /api/* runs the proxy code below.
+  "assets": {
+    "directory": "../dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
   "ratelimits": [
     {
       "name": "RATE_LIMITER",

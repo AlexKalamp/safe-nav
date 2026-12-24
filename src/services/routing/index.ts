@@ -4,7 +4,7 @@ import { OpenRouteServiceProvider } from './OpenRouteServiceProvider';
 import type { RoutingProvider } from './types';
 
 export const routingProvider: RoutingProvider = new OpenRouteServiceProvider(env.orsApiKey, env.apiBaseUrl);
-export const geocoder: Geocoder = env.apiBaseUrl || env.geoapifyApiKey
+export const geocoder: Geocoder = env.geoapifyApiKey || (env.apiBaseUrl && env.proxySearch)
   ? new GeoapifyGeocoder(env.geoapifyApiKey, env.apiBaseUrl)
   : new NominatimGeocoder();
 
