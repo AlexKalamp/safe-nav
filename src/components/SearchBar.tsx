@@ -115,6 +115,9 @@ export function SearchBar(props: Props) {
             onFocus={onFocus}
             onBlur={onBlur}
             onSubmitEditing={() => run(text)}
+            // Keep the field focused after Search, since the results list only shows while it is.
+            submitBehavior="submit"
+            blurOnSubmit={false}
             placeholder={placeholder}
             autoFocus={autoFocus}
             placeholderTextColor={colors.muted}

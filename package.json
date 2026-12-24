@@ -42,7 +42,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tests && tsc --noEmit -p server",
     "test": "tsx --test tests/*.test.ts",
     "web:worker": "node -e \"require('fs').copyFileSync(require.resolve('maplibre-gl/package.json').replace('package.json', 'dist/maplibre-gl-worker.mjs'), 'public/maplibre-gl-worker.mjs')\"",
-    "build:web": "npm run web:worker && expo export --platform web"
+    "build:web": "npm run web:worker && expo export --platform web && node scripts/web-postbuild.mjs"
   },
   "private": true
 }
