@@ -21,8 +21,8 @@ const GEOAPIFY_URL = 'https://api.geoapify.com/v1/geocode/autocomplete';
 // The main Overpass server refuses connections from Cloudflare (errors 521/522), so public mirrors
 // of the same database are tried in turn. Each gets a few seconds before the next one is asked.
 const OVERPASS_URLS = [
-  'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass-api.de/api/interpreter',
 ];
@@ -130,6 +130,7 @@ async function fetchStreetData(query: string, cache: Cache, cacheKey: Request): 
     }
     const response = json(200, result.data);
     response.headers.set('Cache-Control', `public, max-age=${STREET_DATA_TTL_S}`);
+    response.headers.set('X-Overpass-Server', new URL(url).hostname);
     await cache.put(cacheKey, response.clone());
     return response;
   }
