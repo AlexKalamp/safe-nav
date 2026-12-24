@@ -1,28 +1,110 @@
 # SafeNav
 
-Walking and driving navigation for Greece and the rest of Europe. Next to the fastest route, it
-offers one that goes around flagged areas and, for walks after dark, a better-lit one. It runs as a
-phone app (iPhone and Android) and as a website.
+Walking and driving directions for Greece and the rest of Europe that can steer around areas you
+would rather avoid, such as streets with no lighting at night.
 
-Built with Expo (React Native), MapLibre and OpenFreeMap maps, openrouteservice routing, and
-Geoapify or Nominatim search. No map key is needed.
+**Try it: https://safenav.kalampoukasalex.workers.dev**
 
-- [Development](#development)
-- [Web app](#web-app)
-- [Phone builds](#phone-builds)
-- [How it works](#how-it-works)
+SafeNav is free, uses open data from OpenStreetMap, and needs no account.
+
+## Features
+
+- **Two routes side by side:** the fastest one and, when flagged areas lie on the way, one that goes
+  around them, each with its time and distance.
+- **Better-lit walks:** after dark, walking routes up to 10 km are compared by how much of each
+  street has recorded lighting, how much is on main roads, and how many shops and services are
+  nearby.
+- **Turn-by-turn directions** with spoken instructions in English or Greek, automatic rerouting,
+  and a warning when you get close to a flagged area.
+- **Safety tools:** a button that calls 112, the European emergency number, and a one-time message
+  that tells someone where you are going and when you expect to arrive.
+- **Saved and recent places**, a choice of start point, light and dark themes, and metric or
+  imperial units.
+- **Walking or driving**, with options to avoid tolls, motorways and ferries.
+
+## Using SafeNav
+
+### In a browser
+
+Open **https://safenav.kalampoukasalex.workers.dev** and allow location access.
+
+To use it like an app on a phone:
+
+- **iPhone:** in Safari, tap Share, then Add to Home Screen.
+- **Android:** in Chrome, open the menu and tap Add to Home screen or Install app.
+
+Keep the page open while navigating. Browsers stop location updates when the screen locks or you
+switch apps.
+
+### Phone app
+
+The phone app keeps giving directions with the screen locked.
+
+- **Android:** download `SafeNav.apk` from the [Releases](../../releases) page and open it on your
+  phone. Android asks you to allow installs from your browser first.
+- **iPhone:** SafeNav is not on the App Store. You can install `SafeNav.ipa` from the Releases
+  page with [AltStore](https://altstore.io) or [SideStore](https://sidestore.io), which sign it
+  with your own Apple ID. Apps installed this way stop opening after 7 days unless you refresh
+  them there.
+
+### Picking a destination
+
+Search for a place, or press and hold on the map (right-click on a computer). Tap a shaded area on
+the map to see why it is flagged, its source and when it was last updated.
+
+## What SafeNav can and cannot tell you
+
+SafeNav is a planning aid, not a guarantee of safety. Use your own judgement, and call 112 in an
+emergency.
+
+- **Lighting data is incomplete.** Most streets in OpenStreetMap have no lighting information, so
+  the app shows how much of each route is not recorded. Lighting data comes from free public
+  servers that are often busy. When they don't answer in time, routes are planned without it and
+  the app says so.
+- **No crime data is included yet.** Areas can only be flagged by crime once a source with
+  street-level detail is connected (see [Flagged areas](#flagged-areas)). Official statistics for
+  Greece are published by region, which is too coarse for routing.
+- **Shops and services** are counted from OpenStreetMap. The app does not know whether they are
+  open.
+- **Detours have limits.** Routes that avoid areas are available for trips up to 150 km in a
+  straight line. When a detour isn't possible, the app says so.
+
+Areas are only ever flagged by crime or lighting. SafeNav does not use data about who lives in an
+area.
+
+## Privacy
+
+- Your settings, saved places and recent searches stay on your device.
+- To plan a route, your start and end points are sent through the SafeNav server to
+  [openrouteservice](https://openrouteservice.org). For lighting and street data, the area and route of
+  your trip are sent to public [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) servers.
+  The SafeNav server does not keep logs of these requests.
+- Search text goes to [Geoapify](https://www.geoapify.com) through the SafeNav server, or directly
+  from your device to [Nominatim](https://nominatim.org).
+- Map images come from [OpenFreeMap](https://openfreemap.org), which sees which part of the map you
+  are viewing.
+- Sharing a trip sends one message through your phone's share menu. SafeNav does not track you or
+  update it later.
 
 ## Development
 
+SafeNav is built with Expo (React Native) and TypeScript. Maps come from MapLibre and OpenFreeMap,
+routes from openrouteservice, and search from Geoapify or Nominatim.
+
+### Running it
+
+You need Node.js and a free openrouteservice key from https://account.heigit.org.
+
 ```bash
 npm install
-cp .env.example .env   # add EXPO_PUBLIC_ORS_API_KEY, from https://account.heigit.org
-npx expo run:ios       # or: npx expo run:android, or: npm run web
+cp .env.example .env   # add EXPO_PUBLIC_ORS_API_KEY
+npm run web            # in a browser
+npx expo run:android   # or: npx expo run:ios, which needs a Mac with Xcode
 ```
 
-The map is native code, so the phone app needs a development build. Expo Go won't run it.
+The phone app uses native map code, so it needs a development build. Expo Go won't run it.
 
-Before committing:
+Before sending changes:
 
 ```bash
 npm run typecheck
@@ -31,145 +113,55 @@ npm test
 
 ### Settings
 
-All settings are environment variables, listed in `.env.example`. Never commit `.env`.
+Settings are environment variables, listed in `.env.example`.
 
 | Variable | Purpose |
 | --- | --- |
-| `EXPO_PUBLIC_ORS_API_KEY` | openrouteservice key. Needed unless the proxy is used. |
+| `EXPO_PUBLIC_ORS_API_KEY` | openrouteservice key. Not needed when using the server. |
 | `EXPO_PUBLIC_GEOAPIFY_API_KEY` | Optional. Search as you type. Without it, search uses Nominatim and runs when you press Search. |
-| `EXPO_PUBLIC_API_BASE_URL` | The proxy, e.g. `https://safenav.<subdomain>.workers.dev/api`. Replaces both keys. |
-| `EXPO_PUBLIC_PROXY_SEARCH` | `false` when the proxy has no Geoapify key. |
+| `EXPO_PUBLIC_API_BASE_URL` | The SafeNav server, e.g. `https://<your-worker>.workers.dev/api`. Replaces both keys. |
+| `EXPO_PUBLIC_PROXY_SEARCH` | `false` when the server has no Geoapify key. |
 | `EXPO_PUBLIC_CRIME_FEED_URL` | Optional. A GeoJSON feed of flagged areas; see [Flagged areas](#flagged-areas). |
-| `EXPO_PUBLIC_SAMPLE_ZONES` | `true` or `false` to override whether the sample areas are used. |
+| `EXPO_PUBLIC_SAMPLE_ZONES` | `true` or `false` to override whether the sample areas are used. They are on in development only. |
 
-Anything starting with `EXPO_PUBLIC_` is built into the app, where anyone can extract it. For
-builds you share, use the proxy instead of the keys.
+Anything starting with `EXPO_PUBLIC_` is built into the app, where anyone can read it. Builds you
+share should use the server, which keeps the keys private.
 
-## Web app
+### The server
 
-The website needs nothing installed. On an iPhone, Safari's Share > Add to Home Screen gives it an
-icon and a full-screen window, without an Apple developer account.
+[server/](server/README.md) is a Cloudflare Worker that serves the web app and passes the app's
+requests on to openrouteservice, Geoapify and Overpass with the keys added. Its README explains how
+to deploy your own.
 
-One Cloudflare Worker serves the site and, under `/api`, the proxy in [server/](server/README.md).
-The API keys stay on Cloudflare and never reach the browser.
+### Project layout
 
-### Publishing
+| Path | Contents |
+| --- | --- |
+| `src/screens/`, `src/components/` | The map screen, settings and their parts. Files ending in `.web.tsx` replace their phone versions in the web app. |
+| `src/services/routing/` | openrouteservice routing, search and the route comparison. |
+| `src/services/avoidance/` | Sources of flagged areas, merged into one set. |
+| `src/services/navigation/` | Turn-by-turn guidance, which keeps running with the screen locked. |
+| `src/data/greece_avoidance_zones.geojson` | Sample flagged areas for development. |
+| `server/` | The Cloudflare Worker. |
+| `tests/` | Unit tests. |
 
-The "Web app deploy" workflow publishes the site on every push to `main`. To set it up once:
+### Flagged areas
 
-1. Create a free Cloudflare account and open Workers & Pages once, so it picks your
-   `workers.dev` address.
-2. Under My Profile > API Tokens, create a token from the "Edit Cloudflare Workers" template.
-3. In the GitHub repo, under Settings > Secrets and variables > Actions, add the token as
-   `CLOUDFLARE_API_TOKEN` and your account ID (shown on the Workers & Pages overview) as
-   `CLOUDFLARE_ACCOUNT_ID`. `EXPO_PUBLIC_ORS_API_KEY` must be there too.
-4. Under Actions, run "Web app deploy". Its log prints the address,
-   `https://safenav.<subdomain>.workers.dev`.
+Areas come from providers in `src/services/avoidance/`:
 
-The workflow passes `EXPO_PUBLIC_ORS_API_KEY` (and `EXPO_PUBLIC_GEOAPIFY_API_KEY`, if set) to the
-Worker as Cloudflare secrets. It stops without publishing if a key ever ends up in the site's code.
+- `OverpassLightingProvider` loads streets tagged `lit=no` in OpenStreetMap around each trip, when
+  "Avoid poorly lit streets" is on or it is dark.
+- `GeoJsonFeedCrimeProvider` reads the feed at `EXPO_PUBLIC_CRIME_FEED_URL`. Each feature needs a
+  polygon, a 0–100 `crimeScore`, a `source` and an ISO `updated` date, which the app shows when
+  someone taps the area.
+- `SeedCrimeProvider` reads the sample file in `src/data/`. Its scores have no real source, so it is
+  for development only.
 
-### Differences from the phone app
-
-- Browsers stop GPS when the screen locks or you switch apps, so the page must stay open while
-  navigating. The app says so when a trip starts.
-- Right-click, or long-press on a phone, picks a point on the map.
-- The sample flagged areas are always off.
-
-### Building locally
-
-```bash
-npm run web          # development server
-npm run build:web    # the files the Worker serves, in dist/
-```
-
-Files ending in `.web.tsx` or `.web.ts` replace their phone versions in the web build:
-`MapCanvas.web.tsx` draws the map with MapLibre GL JS, and `locationUpdates.web.ts` uses browser
-GPS. `scripts/web-postbuild.mjs` renames asset folders that Cloudflare would not upload.
-
-## Phone builds
-
-There are two ways to build the app for testers: on GitHub (free) or on Expo's servers (EAS).
-
-### On GitHub
-
-Two workflows add `SafeNav.apk` and `SafeNav.ipa` to the repo's Releases tab. Builds of the same
-commit share one release.
-
-1. Add `EXPO_PUBLIC_ORS_API_KEY`, or `EXPO_PUBLIC_API_BASE_URL`, under Settings > Secrets and
-   variables > Actions.
-2. Under Actions, run "Android sideload build" or "iOS sideload build".
-3. Download the file from Releases.
-
-**iPhone:** the `.ipa` is unsigned. AltStore Classic or SideStore signs it with a free Apple ID,
-and it stops opening after 7 days unless refreshed there.
-
-**Android:** the `.apk` is signed with Android's public test key until you add your own. Do that
-before sharing it widely: anyone can sign an update with the test key, and changing keys later
-means testers must uninstall first.
-
-```bash
-keytool -genkeypair -v -keystore safenav.keystore -alias safenav -keyalg RSA -keysize 4096 -validity 10000
-base64 -i safenav.keystore | pbcopy
-```
-
-Save the copied text as the secret `ANDROID_KEYSTORE_BASE64` and the password as
-`ANDROID_KEYSTORE_PASSWORD`. Keep the file and password somewhere safe outside the repo.
-
-### On Expo's servers (EAS)
-
-```bash
-npx eas-cli@latest login
-npx eas-cli@latest init     # paste the printed ID into EAS_PROJECT_ID in app.config.ts
-npx eas-cli@latest env:set --environment preview --name EXPO_PUBLIC_API_BASE_URL --visibility sensitive
-
-# Android: an APK to share by link
-npx eas-cli@latest build --platform android --profile preview
-
-# iPhone: uploads to TestFlight. Needs a paid Apple Developer account
-npx eas-cli@latest build --platform ios --profile testflight --auto-submit
-```
-
-`.env` is not uploaded, so set every value the app needs with `env:set`. Keep the signing keys EAS
-creates: without the Android key, testers would have to uninstall before installing an update.
-
-## How it works
+A crime source with street-level detail is the most useful contribution this project could get.
 
 ### Navigation with the screen locked
 
 Guidance runs in `src/services/navigation/session.ts`, outside React, fed by a background location
-task. It needs only "while using the app" permission: iOS uses the `location` and `audio`
-background modes, Android a foreground service with a notification. If the system refuses, the app
-falls back to foreground updates and tells the user to keep it open. Browsers have no background
-location, so the web app always works this way.
-
-### Flagged areas
-
-Areas come from `src/services/avoidance/`:
-
-- `SeedCrimeProvider` reads `src/data/greece_avoidance_zones.geojson`. Its scores are sample data
-  with no source, so it runs in development only.
-- `GeoJsonFeedCrimeProvider` reads `EXPO_PUBLIC_CRIME_FEED_URL`. Eurostat, data.gov.gr and EL.AS.
-  publish tables by region, not street-level shapes. Join them to small boundaries and give each
-  one a 0–100 `crimeScore`, a `source` and an ISO `updated` date before serving them. The app shows
-  the source and date when someone taps an area.
-- `OverpassLightingProvider` loads OpenStreetMap streets tagged `lit=no` around each trip when
-  "Avoid poorly lit streets" applies: always, or from sunset to sunrise.
-
-Areas are scored by crime and lighting only. Demographic data is deliberately not used.
-
-### Street comparison
-
-On foot, up to 10 km, and when "Avoid poorly lit streets" applies, `compareStreets.ts` also rates routes by recorded lighting, main roads and
-nearby shops and services. Most streets have no lighting tag in OpenStreetMap, so the app shows how
-much is not recorded. It does not know whether places are open.
-
-Lighting and street data come from free public Overpass servers, which are often busy. When none
-answers in time, the app plans routes without that data and says so. See
-[server/README.md](server/README.md#street-data).
-
-### Routing limits
-
-Hosted openrouteservice avoids areas only for trips up to 150 km in a straight line, and each area
-must be under 200 km² and 20 km across. When a detour isn't possible, the app says so instead of
-labelling the fastest route as the safer one.
+task. It needs only "while using the app" location permission: iOS uses the `location` and `audio`
+background modes, Android a foreground service with a notification. If the system refuses, or in
+a browser, the app uses foreground updates and asks the user to keep it open.

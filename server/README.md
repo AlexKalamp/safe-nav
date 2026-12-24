@@ -1,20 +1,21 @@
-# SafeNav Worker
+# SafeNav server
 
-One Cloudflare Worker that:
+A Cloudflare Worker that:
 
 - serves the web app (the files in `../dist`);
-- answers the app's API calls under `/api`, adding the openrouteservice and Geoapify keys so they
+- answers the app's requests under `/api`, adding the openrouteservice and Geoapify keys so they
   never reach a browser or phone;
 - limits each IP address to about 60 API requests a minute;
 - caches OpenStreetMap street data for a day.
 
-## Deploying
+It does not log requests.
 
-The "Web app deploy" GitHub workflow does this on every push to `main`; see the
-[main README](../README.md#publishing). By hand:
+## Deploying your own
+
+You need a free Cloudflare account and an openrouteservice key. A Geoapify key is optional.
 
 ```bash
-npm run build:web          # from the project folder: the site, in dist/
+npm run build:web          # from the project folder: builds the web app into dist/
 cd server
 npx wrangler login
 npx wrangler deploy
@@ -22,11 +23,15 @@ npx wrangler secret put ORS_API_KEY
 npx wrangler secret put GEOAPIFY_API_KEY   # optional
 ```
 
-Without a Geoapify key, build the app with `EXPO_PUBLIC_PROXY_SEARCH=false` so search uses
+Without a Geoapify key, build the web app with `EXPO_PUBLIC_PROXY_SEARCH=false`, so search uses
 Nominatim.
 
-For phone builds, set `EXPO_PUBLIC_API_BASE_URL` to the Worker's address followed by `/api`,
-remove both keys from `.env`, and rebuild.
+For phone builds, set `EXPO_PUBLIC_API_BASE_URL` to the Worker's address followed by `/api` and
+leave both keys out of `.env`.
+
+The "Web app deploy" workflow in `.github/workflows/` does the same on every push to `main`. It
+needs the repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and
+`EXPO_PUBLIC_ORS_API_KEY`, and skips publishing without them.
 
 ## API
 
@@ -40,7 +45,7 @@ remove both keys from `.env`, and rebuild.
 The Overpass endpoints build their queries from these fields and never accept a raw query.
 
 Anyone who finds the address can call the API within the rate limit. The Worker protects the keys,
-not the quota, so watch usage in the provider dashboards.
+not the providers' quotas.
 
 ## Street data
 
