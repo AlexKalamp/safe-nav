@@ -27,7 +27,6 @@ export function wayToZone(way: Pick<OverpassElement, 'id' | 'tags' | 'geometry'>
       riskLevel: 'low',
       source: 'OpenStreetMap',
       updated: null,
-      sample: false,
     },
   };
 }

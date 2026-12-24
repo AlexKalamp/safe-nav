@@ -22,7 +22,7 @@ const isPolygonCoordinates = (v: unknown): v is Position[][] =>
  * MultiPolygons become one zone per part. Only crime and lighting fields are read, and risk
  * is derived from crimeScore alone.
  */
-export function parseZones(data: unknown, datasetId: string, sample = false): AvoidanceZone[] {
+export function parseZones(data: unknown, datasetId: string): AvoidanceZone[] {
   if (!isRecord(data) || !Array.isArray(data.features)) {
     throw new Error(`${datasetId}: expected a GeoJSON FeatureCollection`);
   }
@@ -53,7 +53,6 @@ export function parseZones(data: unknown, datasetId: string, sample = false): Av
           riskLevel: riskFromCrimeScore(crimeScore),
           source: typeof p.source === 'string' ? p.source : '',
           updated: typeof p.updated === 'string' && !Number.isNaN(Date.parse(p.updated)) ? p.updated : null,
-          sample,
         },
       };
     });

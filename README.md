@@ -122,7 +122,6 @@ Settings are environment variables, listed in `.env.example`.
 | `EXPO_PUBLIC_API_BASE_URL` | The SafeNav server, e.g. `https://<your-worker>.workers.dev/api`. Replaces both keys. |
 | `EXPO_PUBLIC_PROXY_SEARCH` | `false` when the server has no Geoapify key. |
 | `EXPO_PUBLIC_CRIME_FEED_URL` | Optional. A GeoJSON feed of flagged areas; see [Flagged areas](#flagged-areas). |
-| `EXPO_PUBLIC_SAMPLE_ZONES` | `true` or `false` to override whether the sample areas are used. They are on in development only. |
 
 Anything starting with `EXPO_PUBLIC_` is built into the app, where anyone can read it. Builds you
 share should use the server, which keeps the keys private.
@@ -141,7 +140,6 @@ to deploy your own.
 | `src/services/routing/` | openrouteservice routing, search and the route comparison. |
 | `src/services/avoidance/` | Sources of flagged areas, merged into one set. |
 | `src/services/navigation/` | Turn-by-turn guidance, which keeps running with the screen locked. |
-| `src/data/greece_avoidance_zones.geojson` | Sample flagged areas for development. |
 | `server/` | The Cloudflare Worker. |
 | `tests/` | Unit tests. |
 
@@ -154,8 +152,6 @@ Areas come from providers in `src/services/avoidance/`:
 - `GeoJsonFeedCrimeProvider` reads the feed at `EXPO_PUBLIC_CRIME_FEED_URL`. Each feature needs a
   polygon, a 0–100 `crimeScore`, a `source` and an ISO `updated` date, which the app shows when
   someone taps the area.
-- `SeedCrimeProvider` reads the sample file in `src/data/`. Its scores have no real source, so it is
-  for development only.
 
 A crime source with street-level detail is the most useful contribution this project could get.
 

@@ -9,10 +9,6 @@ on:
         description: SafeNav server, e.g. https://safenav.example.workers.dev/api. Leave empty to build the API keys into the app instead.
         type: string
         default: ''
-      sample_zones:
-        description: Include the sample crime areas (test data with no real source)
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -32,7 +28,6 @@ jobs:
       # Everything set here is compiled into the app, where anyone with the .apk can read it.
       EXPO_PUBLIC_API_BASE_URL: ${{ inputs.api_base_url || secrets.EXPO_PUBLIC_API_BASE_URL }}
       EXPO_PUBLIC_CRIME_FEED_URL: ${{ secrets.EXPO_PUBLIC_CRIME_FEED_URL }}
-      EXPO_PUBLIC_SAMPLE_ZONES: ${{ inputs.sample_zones }}
       # Not compiled in unless no server is given; also used to check that none leaked.
       ORS_KEY: ${{ secrets.EXPO_PUBLIC_ORS_API_KEY }}
       GEOAPIFY_KEY: ${{ secrets.EXPO_PUBLIC_GEOAPIFY_API_KEY }}

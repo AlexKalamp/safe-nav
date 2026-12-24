@@ -79,7 +79,7 @@ test('never offers a lit route that crosses more flagged areas', async () => {
   const zone = {
     type: 'Feature' as const,
     geometry: { type: 'Polygon' as const, coordinates: [[[22.944, 40.6415], [22.946, 40.6415], [22.946, 40.6425], [22.944, 40.6425], [22.944, 40.6415]]] },
-    properties: { id: 'z', name: '', crimeScore: 90, poorLighting: false, riskLevel: 'high' as const, source: '', updated: null, sample: false },
+    properties: { id: 'z', name: '', crimeScore: 90, poorLighting: false, riskLevel: 'high' as const, source: '', updated: null },
   };
   assert.equal((await compareStreets(provider([route(40.642, 700)]), streets, request, plan, [zone])).lit, null);
 });

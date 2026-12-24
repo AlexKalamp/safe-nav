@@ -14,8 +14,6 @@ export interface ZoneProperties {
   source: string;
   /** ISO date of the figures, or null when the dataset does not say. */
   updated: string | null;
-  /** Placeholder data with no real source. */
-  sample: boolean;
 }
 
 export type AvoidanceZone = Feature<Polygon, ZoneProperties>;

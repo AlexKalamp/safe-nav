@@ -1,24 +1,22 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { filterActiveZones, loadZones, toAvoidMultiPolygon, zonesInBounds } from '../src/services/avoidance/engine';
-import { SeedCrimeProvider } from '../src/services/avoidance/crimeProviders';
 import { wayToZone } from '../src/services/avoidance/lightingProviders';
 import { parseZones } from '../src/services/avoidance/parseZones';
 import type { AvoidanceZone, CrimeDataProvider } from '../src/services/avoidance/types';
+import { TEST_ZONES } from './zoneFixture';
 
-const seed: unknown = JSON.parse(readFileSync('src/data/greece_avoidance_zones.geojson', 'utf8'));
-const zones = parseZones(seed, 'seed');
+const zones = parseZones(TEST_ZONES, 'test');
 const ids = (list: AvoidanceZone[]) => list.map((z) => z.properties.id).sort();
 
-test('parses all seed zones and derives risk from crime score only', () => {
+test('parses all zones and derives risk from crime score only', () => {
   assert.equal(zones.length, 4);
   const byId = Object.fromEntries(zones.map((z) => [z.properties.id, z.properties]));
-  assert.equal(byId['skg-dendropotamos']?.riskLevel, 'high');
-  assert.equal(byId['her-nea-alikarnassos-east']?.riskLevel, 'medium');
-  assert.equal(byId['her-port-night-zone']?.riskLevel, 'low');
+  assert.equal(byId['test-high-a']?.riskLevel, 'high');
+  assert.equal(byId['test-medium']?.riskLevel, 'medium');
+  assert.equal(byId['test-low']?.riskLevel, 'low');
   for (const zone of zones) {
-    assert.deepEqual(Object.keys(zone.properties).sort(), ['crimeScore', 'id', 'name', 'poorLighting', 'riskLevel', 'sample', 'source', 'updated']);
+    assert.deepEqual(Object.keys(zone.properties).sort(), ['crimeScore', 'id', 'name', 'poorLighting', 'riskLevel', 'source', 'updated']);
   }
 });
 
@@ -39,19 +37,19 @@ test('drops malformed features and splits MultiPolygons', () => {
 });
 
 test('filters by crime threshold and lighting toggle', () => {
-  assert.deepEqual(ids(filterActiveZones(zones, { crimeThreshold: 80, avoidPoorLighting: false })), ['ath-omonia-metaxourgeio', 'skg-dendropotamos']);
+  assert.deepEqual(ids(filterActiveZones(zones, { crimeThreshold: 80, avoidPoorLighting: false })), ['test-high-a', 'test-high-b']);
   assert.deepEqual(ids(filterActiveZones(zones, { crimeThreshold: 60, avoidPoorLighting: false })).length, 3);
   assert.equal(filterActiveZones(zones, { crimeThreshold: 100, avoidPoorLighting: false }).length, 0);
   assert.equal(filterActiveZones(zones, { crimeThreshold: 100, avoidPoorLighting: true }).length, 4);
 });
 
 test('merges zones into one MultiPolygon, dissolving overlaps', () => {
-  const heraklion = zonesInBounds(zones, [25.1, 35.3, 25.2, 35.4]);
-  assert.deepEqual(ids(heraklion), ['her-nea-alikarnassos-east', 'her-port-night-zone']);
-  const merged = toAvoidMultiPolygon(heraklion);
+  const nearby = zonesInBounds(zones, [25.1, 35.3, 25.2, 35.4]);
+  assert.deepEqual(ids(nearby), ['test-low', 'test-medium']);
+  const merged = toAvoidMultiPolygon(nearby);
   assert.equal(merged?.type, 'MultiPolygon');
   assert.equal(merged?.coordinates.length, 2);
-  const [a] = heraklion;
+  const [a] = nearby;
   assert.ok(a);
   const shifted: AvoidanceZone = { ...a, geometry: { type: 'Polygon', coordinates: [a.geometry.coordinates[0]!.map(([x, y]) => [x! + 0.001, y!])] } };
   assert.equal(toAvoidMultiPolygon([a, shifted])?.coordinates.length, 1);
@@ -60,7 +58,8 @@ test('merges zones into one MultiPolygon, dissolving overlaps', () => {
 
 test('a failing provider does not hide the others', async () => {
   const broken: CrimeDataProvider = { id: 'broken', kind: 'crime', fetchZones: () => Promise.reject(new Error('down')) };
-  const result = await loadZones([new SeedCrimeProvider(seed), broken]);
+  const working: CrimeDataProvider = { id: 'working', kind: 'crime', fetchZones: async () => zones };
+  const result = await loadZones([working, broken]);
   assert.equal(result.zones.length, 4);
   assert.deepEqual(result.failed, ['broken']);
 });

@@ -2,17 +2,6 @@ import { fetchJson } from '../http';
 import { parseZones } from './parseZones';
 import type { AvoidanceZone, CrimeDataProvider, ZoneQuery } from './types';
 
-/** Bundled sample dataset. It also carries the seed lighting flags. */
-export class SeedCrimeProvider implements CrimeDataProvider {
-  readonly id = 'seed';
-  readonly kind = 'crime';
-  constructor(private readonly data: unknown) {}
-
-  async fetchZones(): Promise<AvoidanceZone[]> {
-    return parseZones(this.data, this.id, true);
-  }
-}
-
 /**
  * Remote crime zones as GeoJSON (Polygon/MultiPolygon with a 0–100 `crimeScore`, plus
  * `source` and an ISO `updated` date, which the app shows when a zone is tapped).

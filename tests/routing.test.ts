@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseZones } from '../src/services/avoidance/parseZones';
 import { HttpError } from '../src/services/http';
@@ -7,9 +6,10 @@ import { buildOrsBody, classifyOrsError, parseOrsRoutes } from '../src/services/
 import { planTrip } from '../src/services/routing/planTrip';
 import { RoutingError, type Route, type RouteRequest, type RoutingProvider } from '../src/services/routing/types';
 import type { LngLat } from '../src/types';
+import { TEST_ZONES } from './zoneFixture';
 
-const zones = parseZones(JSON.parse(readFileSync('src/data/greece_avoidance_zones.geojson', 'utf8')), 'seed');
-const omonia = zones.filter((z) => z.properties.id === 'ath-omonia-metaxourgeio');
+const zones = parseZones(TEST_ZONES, 'test');
+const omonia = zones.filter((z) => z.properties.id === 'test-high-b');
 
 const route = (coordinates: LngLat[]): Route => ({
   geometry: { type: 'LineString', coordinates },
@@ -17,7 +17,7 @@ const route = (coordinates: LngLat[]): Route => ({
   durationS: 600,
   steps: [],
 });
-// West to east across Athens: straight through Omonia, or around its south edge.
+// West to east: straight through a test area, or around its south edge.
 const through = route([[23.70, 37.983], [23.74, 37.983]]);
 const around = route([[23.70, 37.983], [23.70, 37.975], [23.74, 37.975], [23.74, 37.983]]);
 const base = { origin: [23.70, 37.983] as LngLat, destination: [23.74, 37.983] as LngLat, mode: 'walking' as const, language: 'en' as const, avoidFeatures: [] };

@@ -11,7 +11,7 @@
 ## Architecture & Conventions
 - `src/services/routing/` — OpenRouteService implementation behind a `RoutingProvider` interface. Passes active avoidance polygons directly to `options.avoid_polygons` for true detour routing, while also supporting a standard "Fastest Route" request without `avoid_polygons` for comparison.
 - `src/services/avoidance/` — Modular adapters (`CrimeDataProvider`, `DemographicDataProvider`, `LightingDataProvider`) merging into a unified GeoJSON avoidance engine.
-- `src/data/greece_avoidance_zones.geojson` — Default local seed dataset. Never delete or overwrite this file's structure without asking.
+- Flagged areas come only from sourced feeds (`EXPO_PUBLIC_CRIME_FEED_URL`) and OpenStreetMap lighting. There is no bundled crime dataset; tests use made-up zones in `tests/zoneFixture.ts`.
 - `src/screens/` and `src/components/` — Minimalist, map-first UI. No social feeds, forums, or gamification.
 
 ## Commands
