@@ -5,7 +5,7 @@ would rather avoid, such as streets with no lighting at night.
 
 **Try it: https://safenav.kalampoukasalex.workers.dev**
 
-SafeNav is free, uses open data from OpenStreetMap, and needs no account.
+SafeNav is free and open source (MIT licence), uses open data from OpenStreetMap, and needs no account.
 
 ## Features
 
@@ -165,3 +165,8 @@ Guidance runs in `src/services/navigation/session.ts`, outside React, fed by a b
 task. It needs only "while using the app" location permission: iOS uses the `location` and `audio`
 background modes, Android a foreground service with a notification. If the system refuses, or in
 a browser, the app uses foreground updates and asks the user to keep it open.
+
+## Licence
+
+SafeNav's code is released under the [MIT licence](LICENSE). Map data is © OpenStreetMap
+contributors, available under the Open Database License, and the map style is from OpenFreeMap.
