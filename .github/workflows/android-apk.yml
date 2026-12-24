@@ -5,6 +5,10 @@ name: Android sideload build
 on:
   workflow_dispatch:
     inputs:
+      api_base_url:
+        description: SafeNav server, e.g. https://safenav.example.workers.dev/api. Leave empty to build the API keys into the app instead.
+        type: string
+        default: ''
       sample_zones:
         description: Include the sample crime areas (test data with no real source)
         type: boolean
@@ -23,18 +27,30 @@ jobs:
     timeout-minutes: 60
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+      keys_inside: ${{ steps.routing.outputs.keys_inside }}
     env:
-      # Compiled into the app, so anyone with the .apk can extract them.
-      EXPO_PUBLIC_API_BASE_URL: ${{ secrets.EXPO_PUBLIC_API_BASE_URL }}
-      EXPO_PUBLIC_ORS_API_KEY: ${{ secrets.EXPO_PUBLIC_ORS_API_KEY }}
-      EXPO_PUBLIC_GEOAPIFY_API_KEY: ${{ secrets.EXPO_PUBLIC_GEOAPIFY_API_KEY }}
+      # Everything set here is compiled into the app, where anyone with the .apk can read it.
+      EXPO_PUBLIC_API_BASE_URL: ${{ inputs.api_base_url || secrets.EXPO_PUBLIC_API_BASE_URL }}
       EXPO_PUBLIC_CRIME_FEED_URL: ${{ secrets.EXPO_PUBLIC_CRIME_FEED_URL }}
       EXPO_PUBLIC_SAMPLE_ZONES: ${{ inputs.sample_zones }}
+      # Not compiled in unless no server is given; also used to check that none leaked.
+      ORS_KEY: ${{ secrets.EXPO_PUBLIC_ORS_API_KEY }}
+      GEOAPIFY_KEY: ${{ secrets.EXPO_PUBLIC_GEOAPIFY_API_KEY }}
     steps:
-      - name: Check routing is configured
+      - name: Choose how the app reaches routing
+        id: routing
         run: |
-          if [ -z "$EXPO_PUBLIC_ORS_API_KEY" ] && [ -z "$EXPO_PUBLIC_API_BASE_URL" ]; then
-            echo "::error::Add the EXPO_PUBLIC_ORS_API_KEY secret under Settings > Secrets and variables > Actions."
+          if [ -n "$EXPO_PUBLIC_API_BASE_URL" ]; then
+            # The server holds the keys. Without a Geoapify key there, search uses Nominatim.
+            [ -n "$GEOAPIFY_KEY" ] || echo "EXPO_PUBLIC_PROXY_SEARCH=false" >> "$GITHUB_ENV"
+            echo "keys_inside=false" >> "$GITHUB_OUTPUT"
+          elif [ -n "$ORS_KEY" ]; then
+            echo "::warning::No server given, so the API keys are built into the app. Share it only with people you trust."
+            echo "EXPO_PUBLIC_ORS_API_KEY=$ORS_KEY" >> "$GITHUB_ENV"
+            echo "EXPO_PUBLIC_GEOAPIFY_API_KEY=$GEOAPIFY_KEY" >> "$GITHUB_ENV"
+            echo "keys_inside=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Give the api_base_url input, or add the EXPO_PUBLIC_ORS_API_KEY secret."
             exit 1
           fi
 
@@ -77,10 +93,18 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk SafeNav.apk
           unzip -p SafeNav.apk assets/index.android.bundle > bundle.bin
           # Without the routing setting, the app would install but not work.
-          grep -aqF "${EXPO_PUBLIC_API_BASE_URL:-$EXPO_PUBLIC_ORS_API_KEY}" bundle.bin || {
+          grep -aqF "${EXPO_PUBLIC_API_BASE_URL:-$ORS_KEY}" bundle.bin || {
             echo "::error::The routing setting did not reach the app bundle."
             exit 1
           }
+          if [ -n "$EXPO_PUBLIC_API_BASE_URL" ]; then
+            for key in "$ORS_KEY" "$GEOAPIFY_KEY"; do
+              if [ -n "$key" ] && grep -aqF "$key" bundle.bin; then
+                echo "::error::An API key ended up in the app although it uses the server."
+                exit 1
+              fi
+            done
+          fi
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/[0-9]*.0.0 | sort -V | tail -1)/apksigner"
           if [ -n "$KEYSTORE_BASE64" ]; then
             trap 'rm -f release.keystore' EXIT
@@ -110,6 +134,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: ${{ needs.build.outputs.tag }}
+      KEYS_INSIDE: ${{ needs.build.outputs.keys_inside }}
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -118,10 +143,18 @@ jobs:
       - name: Add to the Releases tab
         run: |
           # The other platform's build may already have created this release.
+          notes="Android: download SafeNav.apk on your phone and open it. iPhone: install SafeNav.ipa with AltStore or SideStore."
+          # Builds with the API keys inside are marked as test builds, not for sharing.
+          if [ "$KEYS_INSIDE" = "true" ]; then
+            kind=--prerelease
+            notes="Test build with the API keys inside. Share it only with people you trust."
+          else
+            kind=--latest
+          fi
           gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" \
             --target "$GITHUB_SHA" \
             --title "SafeNav $TAG" \
-            --prerelease \
-            --notes "Test builds for sideloading. Android: open the .apk on the phone. iPhone: open the .ipa in AltStore Classic or SideStore. These files contain the API settings, so share them only with people you trust." \
+            "$kind" \
+            --notes "$notes" \
             || gh release view "$TAG" > /dev/null
           gh release upload "$TAG" SafeNav.apk --clobber
