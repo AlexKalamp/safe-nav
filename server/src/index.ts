@@ -19,11 +19,12 @@ export interface Context {
 const ORS_URL = 'https://api.heigit.org/openrouteservice/v2/directions';
 const GEOAPIFY_URL = 'https://api.geoapify.com/v1/geocode/autocomplete';
 // The main Overpass server refuses connections from Cloudflare (errors 521/522), so public mirrors
-// of the same database are tried in turn. Each gets a few seconds before the next one is asked.
+// of the same database are tried in turn, most reliable first (December 2026 tests). Each gets a
+// few seconds before the next one is asked.
 const OVERPASS_URLS = [
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
-  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass-api.de/api/interpreter',
 ];
 const OVERPASS_ATTEMPT_MS = 12_000;
