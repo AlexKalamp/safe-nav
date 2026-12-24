@@ -111,7 +111,7 @@ jobs:
             printf '%s' "$KEYSTORE_BASE64" | base64 --decode > release.keystore
             "$apksigner" sign --ks release.keystore --ks-pass env:KEYSTORE_PASSWORD SafeNav.apk
           else
-            echo "::warning::Signed with the public Android test key. Add your own before sharing widely; see README.md."
+            echo "::warning::Signed with the public Android test key. Before sharing widely, add your own keystore as the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets."
           fi
           "$apksigner" verify --print-certs SafeNav.apk | grep "certificate DN"
           ls -lh SafeNav.apk
