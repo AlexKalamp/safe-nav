@@ -18,7 +18,15 @@ export interface Context {
 
 const ORS_URL = 'https://api.heigit.org/openrouteservice/v2/directions';
 const GEOAPIFY_URL = 'https://api.geoapify.com/v1/geocode/autocomplete';
-const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+// The main Overpass server refuses connections from Cloudflare (errors 521/522), so public mirrors
+// of the same database are tried in turn. Each gets a few seconds before the next one is asked.
+const OVERPASS_URLS = [
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
+];
+const OVERPASS_ATTEMPT_MS = 12_000;
 const PROFILES = new Set(['foot-walking', 'driving-car']);
 const SEARCH_PARAMS = ['text', 'lang', 'limit', 'format', 'filter', 'bias'];
 const MAX_BODY_BYTES = 300_000;
@@ -91,28 +99,41 @@ async function streetData(request: Request, kind: string, context: Context): Pro
   return work;
 }
 
-async function fetchStreetData(query: string, cache: Cache, cacheKey: Request): Promise<Response> {
+/** One Overpass server's answer, or why it gave none. Says nothing about the request itself. */
+async function askOverpass(url: string, query: string): Promise<{ data: object } | { reason: string }> {
   let upstream: Response;
   try {
-    upstream = await fetch(OVERPASS_URL, {
+    upstream = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'SafeNav/1.0' },
       body: `data=${encodeURIComponent(query)}`,
+      signal: AbortSignal.timeout(OVERPASS_ATTEMPT_MS),
     });
-  } catch {
-    return json(502, { error: 'Street data unavailable', reason: 'network' });
+  } catch (error) {
+    return { reason: error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'network' };
   }
-  // The reason says why, without any of the request, so failures can be told apart from outside.
-  if (!upstream.ok) return json(502, { error: 'Street data unavailable', reason: `http-${upstream.status}` });
+  if (!upstream.ok) return { reason: `http-${upstream.status}` };
   const data: unknown = await upstream.json().catch(() => null);
+  if (typeof data !== 'object' || data === null) return { reason: 'not-json' };
   // Overpass reports time-outs as a 200 with a remark. Caching that would hide streets for a day.
-  if (typeof data !== 'object' || data === null || 'remark' in data) {
-    return json(502, { error: 'Street data unavailable', reason: data ? 'remark' : 'not-json' });
+  if ('remark' in data) return { reason: 'remark' };
+  return { data };
+}
+
+async function fetchStreetData(query: string, cache: Cache, cacheKey: Request): Promise<Response> {
+  const reasons: string[] = [];
+  for (const url of OVERPASS_URLS) {
+    const result = await askOverpass(url, query);
+    if ('reason' in result) {
+      reasons.push(`${new URL(url).hostname}: ${result.reason}`);
+      continue;
+    }
+    const response = json(200, result.data);
+    response.headers.set('Cache-Control', `public, max-age=${STREET_DATA_TTL_S}`);
+    await cache.put(cacheKey, response.clone());
+    return response;
   }
-  const response = json(200, data);
-  response.headers.set('Cache-Control', `public, max-age=${STREET_DATA_TTL_S}`);
-  await cache.put(cacheKey, response.clone());
-  return response;
+  return json(502, { error: 'Street data unavailable', reasons });
 }
 
 export default {
