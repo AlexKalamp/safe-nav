@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from '../components/IconButton';
 import { MapCanvas } from '../components/MapCanvas';
@@ -17,6 +17,7 @@ import { useTrip } from '../hooks/useTrip';
 import type { TranslationKey } from '../i18n';
 import type { AvoidanceZone } from '../services/avoidance';
 import type { Fix, RerouteResult } from '../services/navigation/session';
+import { unlockSpeech } from '../services/navigation/unlockSpeech';
 import { pickReroute, RoutingError, type EvaluatedRoute, type Place, type RouteKind } from '../services/routing';
 import { samePlace } from '../state/placesModel';
 import { useSettings } from '../state/settings';
@@ -209,7 +210,7 @@ export function MapScreen() {
               <Text style={[styles.promptText, { color: colors.text }]}>
                 {locationStatus === 'denied' ? t('locationNeeded') : t('locationWaiting')}
               </Text>
-              {locationStatus === 'denied' && (
+              {locationStatus === 'denied' && Platform.OS !== 'web' && (
                 <Pressable onPress={() => void Linking.openSettings()} accessibilityRole="button">
                   <Text style={[styles.promptAction, { color: colors.primary }]}>{t('openSettings')}</Text>
                 </Pressable>
@@ -234,7 +235,10 @@ export function MapScreen() {
               onSelect={setSelected}
               onStart={() => {
                 if (customOrigin) setCustomOrigin(null);
-                else if (chosen) setNavRoute(chosen);
+                else if (chosen) {
+                  if (settings.voice) unlockSpeech();
+                  setNavRoute(chosen);
+                }
               }}
               onRetry={() => void plan(origin, destination.coordinates)}
               onClose={closeTrip}

@@ -1,0 +1,84 @@
+# Builds the web app and publishes it, together with the API proxy, as one Cloudflare Worker.
+# Runs on every push to main, and from the Actions tab. Setup: README.md, "Web app".
+name: Web app deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ORS_API_KEY: ${{ secrets.EXPO_PUBLIC_ORS_API_KEY }}
+      GEOAPIFY_API_KEY: ${{ secrets.EXPO_PUBLIC_GEOAPIFY_API_KEY }}
+    steps:
+      - name: Check the secrets
+        id: check
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::notice::Not deployed: add the CLOUDFLARE_API_TOKEN secret to publish the web app. See README.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$ORS_API_KEY" ]; then
+            echo "::error::Add the EXPO_PUBLIC_ORS_API_KEY secret. The web app cannot plan routes without it."
+            exit 1
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        if: steps.check.outputs.ready == 'true'
+
+      - uses: actions/setup-node@v7
+        if: steps.check.outputs.ready == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install, typecheck and test
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+      - name: Build the web app
+        if: steps.check.outputs.ready == 'true'
+        env:
+          # The sample crime areas have no real source, so the public site leaves them out.
+          EXPO_PUBLIC_SAMPLE_ZONES: 'false'
+          EXPO_PUBLIC_CRIME_FEED_URL: ${{ secrets.EXPO_PUBLIC_CRIME_FEED_URL }}
+        run: |
+          # Without a Geoapify key on the proxy, search goes to Nominatim instead.
+          if [ -z "$GEOAPIFY_API_KEY" ]; then export EXPO_PUBLIC_PROXY_SEARCH=false; fi
+          npm run build:web
+          # Every visitor downloads the site's code, so no key may end up in it.
+          for key in "$ORS_API_KEY" "$GEOAPIFY_API_KEY"; do
+            if [ -n "$key" ] && grep -rqF "$key" dist; then
+              echo "::error::An API key ended up in the web app. Not deployed."
+              exit 1
+            fi
+          done
+
+      - name: Publish to Cloudflare
+        if: steps.check.outputs.ready == 'true'
+        working-directory: server
+        run: |
+          npx --yes wrangler@4 deploy
+          # Stored by Cloudflare and only readable by the Worker.
+          printf '%s' "$ORS_API_KEY" | npx --yes wrangler@4 secret put ORS_API_KEY
+          if [ -n "$GEOAPIFY_API_KEY" ]; then
+            printf '%s' "$GEOAPIFY_API_KEY" | npx --yes wrangler@4 secret put GEOAPIFY_API_KEY
+          fi

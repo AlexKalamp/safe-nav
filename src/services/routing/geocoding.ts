@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { EUROPE_BOUNDS } from '../../config/map';
 import type { Language, LngLat } from '../../types';
 import { fetchJson } from '../http';
@@ -71,7 +72,8 @@ export class NominatimGeocoder implements Geocoder {
       bounded: '1',
     });
     const body = await fetchJson(`https://nominatim.openstreetmap.org/search?${params}`, {
-      headers: { 'User-Agent': 'SafeNav/1.0' },
+      // Browsers send their own User-Agent and the page address, which the policy accepts.
+      ...(Platform.OS !== 'web' && { headers: { 'User-Agent': 'SafeNav/1.0' } }),
       signal,
     });
     const results = Array.isArray(body) ? body : [];

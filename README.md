@@ -16,8 +16,8 @@ MapLibre is native code, so the app needs a development build. Expo Go won't run
 
 ## Releases
 
-Keys in `.env` can be extracted from a built app. Deploy the proxy in [server/](server/README.md) and set
-`EXPO_PUBLIC_API_BASE_URL` instead.
+Keys in `.env` can be extracted from a built app. Deploy the proxy (see "Web app" below, which
+deploys it too) and set `EXPO_PUBLIC_API_BASE_URL` to `https://<your site>/api` instead.
 
 ## Builds for testers
 
@@ -67,6 +67,48 @@ base64 -i safenav.keystore | pbcopy
 
 Save the copied text as the secret `ANDROID_KEYSTORE_BASE64` and the password as
 `ANDROID_KEYSTORE_PASSWORD`. Keep the file and password somewhere safe outside the repo.
+
+## Web app
+
+The same code runs in a browser, so people can use SafeNav without installing anything. On an
+iPhone, Safari's Share > Add to Home Screen gives it an icon and a full-screen window. No Apple
+account is needed.
+
+One Cloudflare Worker serves the site and, under `/api`, the proxy in [server/](server/README.md),
+so the API keys stay on Cloudflare and never reach the browser.
+
+Set up once:
+
+1. Create a free Cloudflare account and open Workers & Pages once, so it picks your
+   `workers.dev` address.
+2. Under My Profile > API Tokens, create a token from the "Edit Cloudflare Workers" template.
+3. In the GitHub repo's Actions secrets, add it as `CLOUDFLARE_API_TOKEN`, and your account ID
+   (on the Workers & Pages overview) as `CLOUDFLARE_ACCOUNT_ID`.
+4. Open Actions, choose "Web app deploy", then Run workflow. The log of the publish step prints the
+   site's address, `https://safenav.<your-subdomain>.workers.dev`.
+
+After that, every push to `main` publishes the site again. The workflow passes your
+`EXPO_PUBLIC_ORS_API_KEY` secret (and `EXPO_PUBLIC_GEOAPIFY_API_KEY`, if set) to the Worker as
+Cloudflare secrets, and stops if a key ever ends up in the site's code. Without a Geoapify key,
+search uses Nominatim and runs when you press Search.
+
+Differences from the phone app:
+
+- Browsers stop GPS when the screen locks or you switch apps, so keep the page open while
+  navigating. The app says so when a trip starts.
+- Right-click (or long-press on a phone) picks a point on the map.
+- The sample crime areas are always off on the public site.
+
+To try it locally:
+
+```bash
+npm run web          # development server
+npm run build:web    # the files the Worker serves, in dist/
+```
+
+The map is drawn by `src/components/MapCanvas.web.tsx` (MapLibre GL JS) and browser GPS comes from
+`src/services/navigation/locationUpdates.web.ts`. Files ending in `.web.tsx` or `.web.ts` replace
+their phone versions in the web build only.
 
 ## Checks
 

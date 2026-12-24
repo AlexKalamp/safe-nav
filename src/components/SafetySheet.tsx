@@ -1,5 +1,5 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { Alert, Linking, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { tripMessage, type TripStatus } from '../services/safety';
 import { useSettings } from '../state/settings';
 import type { LngLat } from '../types';
@@ -12,15 +12,18 @@ interface Props {
   onClose: () => void;
 }
 
+// React Native Web has no Alert dialog, so the browser's own is used there.
+const notify = (message: string) => (Platform.OS === 'web' ? globalThis.alert(message) : Alert.alert(message));
+
 export function SafetySheet({ position, trip, onClose }: Props) {
   const { t, colors } = useSettings();
   const call = () => {
     // Opens the dialler; the phone asks or waits for a tap before calling.
-    Linking.openURL('tel:112').catch(() => Alert.alert(t('callFailed')));
+    Linking.openURL('tel:112').catch(() => notify(t('callFailed')));
   };
   const share = () => {
     if (!trip) return;
-    Share.share({ message: tripMessage(trip, t) }).catch(() => Alert.alert(t('shareFailed')));
+    Share.share({ message: tripMessage(trip, t) }).catch(() => notify(t('shareFailed')));
   };
 
   return (

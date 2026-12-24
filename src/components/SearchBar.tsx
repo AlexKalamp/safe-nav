@@ -1,6 +1,6 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { geocoder, type Place } from '../services/routing';
 import { useSettings } from '../state/settings';
 import { shadow } from '../theme';
@@ -33,6 +33,18 @@ export function SearchBar(props: Props) {
   const [results, setResults] = useState<Place[]>([]);
   const [state, setState] = useState<SearchState>('idle');
   const [focused, setFocused] = useState(false);
+  // In a browser, pressing a result blurs the field before the press lands, which would hide the
+  // list under the pointer. Hiding it a moment later lets the press through.
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
+  const onFocus = () => {
+    clearTimeout(blurTimer.current);
+    setFocused(true);
+  };
+  const onBlur = () => {
+    if (Platform.OS !== 'web') return setFocused(false);
+    blurTimer.current = setTimeout(() => setFocused(false), 250);
+  };
   const controller = useRef<AbortController | null>(null);
   const nearRef = useRef(near);
   nearRef.current = near;
@@ -100,8 +112,8 @@ export function SearchBar(props: Props) {
           <TextInput
             value={text}
             onChangeText={setText}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
+            onFocus={onFocus}
+            onBlur={onBlur}
             onSubmitEditing={() => run(text)}
             placeholder={placeholder}
             autoFocus={autoFocus}
