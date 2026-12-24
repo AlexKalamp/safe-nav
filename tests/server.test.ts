@@ -92,3 +92,12 @@ test('serves the web app, and the API under /api', async () => {
   assert.equal((await get('/api/nothing')).status, 404);
   assert.deepEqual(served, ['/']);
 });
+
+test('falls back to the next Overpass server when one refuses', async () => {
+  let calls = 0;
+  const { response, requests } = call('/overpass/unlit', post({ bbox: [22.941, 40.631, 22.952, 40.642] }), () =>
+    ++calls === 1 ? new Response('', { status: 521 }) : Response.json({ elements: [] }));
+  assert.equal((await response).status, 200);
+  assert.equal(requests.length, 2);
+  assert.notEqual(new URL(requests[0]!.url).hostname, new URL(requests[1]!.url).hostname);
+});
