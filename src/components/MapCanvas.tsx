@@ -1,49 +1,13 @@
 import { Camera, GeoJSONSource, Layer, Map, UserLocation, type CameraRef } from '@maplibre/maplibre-react-native';
-import type { Feature, FeatureCollection, LineString, Point, Position } from 'geojson';
+import type { Feature, FeatureCollection, LineString, Point } from 'geojson';
 import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { DEFAULT_CENTER, DEFAULT_ZOOM, MAP_STYLES } from '../config/map';
-import type { AvoidanceZone } from '../services/avoidance/types';
-import type { EvaluatedRoute } from '../services/routing/types';
 import { useSettings } from '../state/settings';
 import { RISK_COLORS } from '../theme';
-import type { BBox4, LngLat } from '../types';
+import { EMPTY, boundsOf, type MapCanvasProps } from './mapShared';
 
-interface Props {
-  zones: AvoidanceZone[];
-  showZones: boolean;
-  routes: EvaluatedRoute[];
-  selected: EvaluatedRoute['kind'];
-  destination: LngLat | null;
-  showUser: boolean;
-  navigating: boolean;
-  /** Changing this re-fits the camera to the routes. */
-  fitKey: number;
-  recenterKey: number;
-  userPosition: LngLat | null;
-  /** The part of the navigation route already travelled, drawn grey. */
-  traveled: Position[];
-  /** While navigating: false once the user has moved the map. */
-  following: boolean;
-  /** Changing this shows the whole route while navigating. */
-  overviewKey: number;
-  /** The user dragged, zoomed or turned the map. */
-  onUserPan: () => void;
-  onLongPress: (lngLat: LngLat) => void;
-  onZonePress: (id: string) => void;
-}
-
-const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
-
-function boundsOf(routes: EvaluatedRoute[]): BBox4 | null {
-  const points = routes.flatMap((r) => r.geometry.coordinates);
-  if (points.length === 0) return null;
-  const lngs = points.map((p) => p[0] ?? 0);
-  const lats = points.map((p) => p[1] ?? 0);
-  return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
-}
-
-export function MapCanvas(props: Props) {
+export function MapCanvas(props: MapCanvasProps) {
   const { zones, showZones, routes, selected, destination, showUser, navigating, fitKey, recenterKey, userPosition, onLongPress, onZonePress } = props;
   const { traveled, following, overviewKey, onUserPan } = props;
   const tracking = navigating && following;

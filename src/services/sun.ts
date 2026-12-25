@@ -5,7 +5,7 @@ const J2000_MS = Date.UTC(2000, 0, 1, 12);
 const OBLIQUITY = 23.4397 * RAD;
 
 /** Sun altitude in degrees, accurate to a fraction of a degree. */
-export function sunAltitude(date: Date, [lng, lat]: LngLat): number {
+function sunAltitude(date: Date, [lng, lat]: LngLat): number {
   const days = (date.getTime() - J2000_MS) / 86_400_000;
   const anomaly = (357.5291 + 0.98560028 * days) * RAD;
   const centre = (1.9148 * Math.sin(anomaly) + 0.02 * Math.sin(2 * anomaly) + 0.0003 * Math.sin(3 * anomaly)) * RAD;

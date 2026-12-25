@@ -4,7 +4,7 @@ import type { AvoidanceZone, RiskLevel } from './types';
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-export function riskFromCrimeScore(score: number | null): RiskLevel {
+function riskFromCrimeScore(score: number | null): RiskLevel {
   if (score === null || score < 50) return 'low';
   return score < 75 ? 'medium' : 'high';
 }

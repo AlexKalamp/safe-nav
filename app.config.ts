@@ -1,8 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
 
-// Printed by `npx eas-cli@latest init`, which cannot edit a TypeScript config itself. Not a secret.
-const EAS_PROJECT_ID: string = '';
-
 // Set by the GitHub build workflows from the number of commits on main, so each release has its
 // own, higher number.
 const APP_VERSION = process.env.APP_VERSION || '1.0.0';
@@ -44,7 +41,6 @@ const config: ExpoConfig = {
     bundler: 'metro',
     favicon: './assets/favicon.png',
   },
-  extra: EAS_PROJECT_ID ? { eas: { projectId: EAS_PROJECT_ID } } : {},
   plugins: [
     // OpenFreeMap styles are loaded at runtime, so no map key is configured here.
     '@maplibre/maplibre-react-native',
