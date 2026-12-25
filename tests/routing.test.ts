@@ -87,11 +87,13 @@ test('parses ORS GeoJSON and classifies errors', () => {
   const [parsed] = parseOrsRoutes({
     features: [{
       geometry: { type: 'LineString', coordinates: [[0, 0], [0, 0.01]] },
-      properties: { summary: { distance: 1111, duration: 800 }, segments: [{ steps: [{ distance: 1111, duration: 800, type: 11, instruction: 'Head north', way_points: [0, 1] }] }] },
+      properties: { summary: { distance: 1111, duration: 800 }, segments: [{ steps: [{ distance: 1111, duration: 800, type: 11, instruction: 'Head north', name: 'Egnatia', way_points: [0, 1] }, { distance: 0, duration: 0, type: 10, instruction: 'Arrive', name: '-', way_points: [1, 1] }] }] },
     }],
   });
   assert.equal(parsed?.distanceM, 1111);
   assert.equal(parsed?.steps[0]?.instruction, 'Head north');
+  // ORS names streets it doesn't know "-".
+  assert.deepEqual(parsed?.steps.map((s) => s.name), ['Egnatia', '']);
   assert.throws(() => parseOrsRoutes({}), RoutingError);
   assert.equal(classifyOrsError(new HttpError(400, { error: { code: 2004 } })), 'too-long');
   assert.equal(classifyOrsError(new HttpError(404, { error: { code: 2009 } })), 'no-route');

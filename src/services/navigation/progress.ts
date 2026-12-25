@@ -14,6 +14,10 @@ export interface Progress {
   offRouteM: number;
   nextStep: RouteStep | null;
   nextStepIndex: number;
+  /** The manoeuvre after the next one, for a "Then" hint. Null when the next one is the last. */
+  followingStep: RouteStep | null;
+  /** Metres from the next manoeuvre to the following one; Infinity when there is none. */
+  followingGapM: number;
   distanceToNextM: number;
   remainingM: number;
   remainingS: number;
@@ -72,6 +76,8 @@ export function getProgress(
   const upcoming = route.steps.findIndex((step, i) => i > 0 && startOf(step) > alongM + 3);
   const nextStepIndex = upcoming === -1 ? route.steps.length - 1 : upcoming;
   const nextStep = route.steps[nextStepIndex] ?? null;
+  const followingStep = route.steps[nextStepIndex + 1] ?? null;
+  const followingGapM = nextStep && followingStep ? startOf(followingStep) - startOf(nextStep) : Infinity;
   const remainingM = Math.max(0, totalM - alongM);
 
   const currentStep = route.steps[nextStepIndex - 1];
@@ -87,9 +93,25 @@ export function getProgress(
     offRouteM,
     nextStep,
     nextStepIndex,
+    followingStep,
+    followingGapM,
     distanceToNextM,
     remainingM,
     remainingS: laterS + (currentStep?.durationS ?? 0) * currentShare,
     arrived: remainingM <= ARRIVAL_M[mode] && offRouteM <= OFF_ROUTE_M[mode],
   };
+}
+
+/** The route cut at `alongM`: the part already travelled and the part ahead, sharing the cut point. */
+export function splitRoute({ route, cumulativeM }: NavigableRoute, alongM: number): { behind: Position[]; ahead: Position[] } {
+  const { coordinates } = route.geometry;
+  if (alongM <= 0) return { behind: [], ahead: coordinates };
+  const next = cumulativeM.findIndex((m) => m > alongM);
+  if (next === -1) return { behind: coordinates, ahead: coordinates.slice(-1) };
+  const a = coordinates[next - 1] ?? coordinates[0]!;
+  const b = coordinates[next]!;
+  const startM = cumulativeM[next - 1] ?? 0;
+  const share = (alongM - startM) / ((cumulativeM[next] ?? startM) - startM || 1);
+  const cut: Position = [(a[0] ?? 0) + ((b[0] ?? 0) - (a[0] ?? 0)) * share, (a[1] ?? 0) + ((b[1] ?? 0) - (a[1] ?? 0)) * share];
+  return { behind: [...coordinates.slice(0, next), cut], ahead: [cut, ...coordinates.slice(next)] };
 }

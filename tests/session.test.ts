@@ -14,9 +14,9 @@ const makeRoute = (lng: number, name: string): EvaluatedRoute => ({
   distanceM: 1955,
   durationS: 1400,
   steps: [
-    { instruction: `Start ${name}`, type: 11, distanceM: 1112, durationS: 800, startIndex: 0 },
-    { instruction: `Turn ${name}`, type: 1, distanceM: 843, durationS: 600, startIndex: 1 },
-    { instruction: `Arrive ${name}`, type: 10, distanceM: 0, durationS: 0, startIndex: 2 },
+    { instruction: `Start ${name}`, name: '', type: 11, distanceM: 1112, durationS: 800, startIndex: 0 },
+    { instruction: `Turn ${name}`, name: '', type: 1, distanceM: 843, durationS: 600, startIndex: 1 },
+    { instruction: `Arrive ${name}`, name: '', type: 10, distanceM: 0, durationS: 0, startIndex: 2 },
   ],
 });
 const original = makeRoute(22.94, 'A');

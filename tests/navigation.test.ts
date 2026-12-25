@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createTranslate, formatDistance, formatDuration, spokenDistance } from '../src/i18n';
-import { getProgress, prepareRoute } from '../src/services/navigation/progress';
+import { getProgress, prepareRoute, splitRoute } from '../src/services/navigation/progress';
 import { nextZoneAlert } from '../src/services/navigation/zoneAlerts';
 import { parseZones } from '../src/services/avoidance/parseZones';
 import type { Route } from '../src/services/routing/types';
@@ -13,9 +13,9 @@ const route: Route = {
   distanceM: 1955,
   durationS: 1400,
   steps: [
-    { instruction: 'Head north', type: 11, distanceM: 1112, durationS: 800, startIndex: 0 },
-    { instruction: 'Turn right', type: 1, distanceM: 843, durationS: 600, startIndex: 1 },
-    { instruction: 'Arrive', type: 10, distanceM: 0, durationS: 0, startIndex: 2 },
+    { instruction: 'Head north', name: '', type: 11, distanceM: 1112, durationS: 800, startIndex: 0 },
+    { instruction: 'Turn right', name: '', type: 1, distanceM: 843, durationS: 600, startIndex: 1 },
+    { instruction: 'Arrive', name: '', type: 10, distanceM: 0, durationS: 0, startIndex: 2 },
   ],
 };
 const nav = prepareRoute(route);
@@ -68,4 +68,41 @@ test('repairs stored settings field by field', () => {
   assert.equal('minorityPct' in parsed, false);
   assert.equal(parseSettings({ avoidPoorLighting: true }).lighting, 'on');
   assert.equal(parseSettings({ avoidPoorLighting: false }).lighting, 'auto');
+});
+
+// Straight north: turns at 100 m and 160 m, arrival at 400 m.
+const M = 1 / 111_195;
+const closeTurns = prepareRoute({
+  geometry: { type: 'LineString', coordinates: [[22.94, 40.63], [22.94, 40.63 + 100 * M], [22.94, 40.63 + 160 * M], [22.94, 40.63 + 400 * M]] },
+  distanceM: 400,
+  durationS: 300,
+  steps: [
+    { instruction: 'Head north', name: 'A', type: 11, distanceM: 100, durationS: 75, startIndex: 0 },
+    { instruction: 'Turn left', name: 'B', type: 0, distanceM: 60, durationS: 45, startIndex: 1 },
+    { instruction: 'Turn right', name: 'C', type: 1, distanceM: 240, durationS: 180, startIndex: 2 },
+    { instruction: 'Arrive', name: '', type: 10, distanceM: 0, durationS: 0, startIndex: 3 },
+  ],
+});
+
+test('reports the step after next and the gap to it', () => {
+  const early = getProgress(closeTurns, [22.94, 40.63 + 50 * M], 0, 'walking');
+  assert.equal(early.nextStep?.name, 'B');
+  assert.equal(early.followingStep?.name, 'C');
+  assert.ok(Math.abs(early.followingGapM - 60) < 1, String(early.followingGapM));
+  const late = getProgress(closeTurns, [22.94, 40.63 + 300 * M], 200, 'walking');
+  assert.equal(late.nextStep?.type, 10);
+  assert.equal(late.followingStep, null);
+  assert.equal(late.followingGapM, Infinity);
+});
+
+test('splits the route where the user is', () => {
+  const start = closeTurns.route.geometry.coordinates[0]!;
+  const middle = splitRoute(closeTurns, 50);
+  assert.equal(middle.behind.length, 2);
+  assert.deepEqual(middle.behind[0], start);
+  assert.deepEqual(middle.behind.at(-1), middle.ahead[0]);
+  assert.ok(Math.abs(middle.behind[1]![1]! - (40.63 + 50 * M)) < 1e-7);
+  assert.equal(middle.ahead.length, 4);
+  assert.deepEqual(splitRoute(closeTurns, 0).behind, []);
+  assert.equal(splitRoute(closeTurns, 999).ahead.length, 1);
 });

@@ -26,6 +26,7 @@ interface OrsFeature {
         duration: number;
         type: number;
         instruction: string;
+        name?: string;
         way_points: [number, number];
       }[];
     }[];
@@ -66,6 +67,8 @@ function parseFeature({ geometry, properties }: OrsFeature): Route {
     (segment.steps ?? []).map(
       (s): RouteStep => ({
         instruction: s.instruction,
+        // ORS writes "-" for a street without a name.
+        name: s.name && s.name !== '-' ? s.name : '',
         type: s.type,
         distanceM: s.distance,
         durationS: s.duration,

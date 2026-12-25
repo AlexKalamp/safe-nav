@@ -17,6 +17,8 @@ export interface RouteRequest {
 
 export interface RouteStep {
   instruction: string;
+  /** Street the manoeuvre leads onto. Empty when it has no name. */
+  name: string;
   /** ORS manoeuvre code, 0–13. */
   type: number;
   distanceM: number;
