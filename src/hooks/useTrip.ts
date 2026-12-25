@@ -37,7 +37,7 @@ interface PlannedTrip {
   zones: AvoidanceZone[];
 }
 
-export function useTrip(settings: Settings, avoidPoorLighting: boolean) {
+export function useTrip(settings: Settings, avoidPoorLighting: boolean, markedZones: AvoidanceZone[]) {
   const { mode, language, crimeThreshold, avoidTolls, avoidHighways, avoidFerries } = settings;
   const [crimeZones, setCrimeZones] = useState<AvoidanceZone[] | null>(null);
   const [crimeFailed, setCrimeFailed] = useState(false);
@@ -60,8 +60,8 @@ export function useTrip(settings: Settings, avoidPoorLighting: boolean) {
 
   const filters = useMemo(() => ({ crimeThreshold, avoidPoorLighting }), [crimeThreshold, avoidPoorLighting]);
   const activeZones = useMemo(
-    () => filterActiveZones([...(crimeZones ?? []), ...lightingZones], filters),
-    [crimeZones, lightingZones, filters],
+    () => filterActiveZones([...markedZones, ...(crimeZones ?? []), ...lightingZones], filters),
+    [markedZones, crimeZones, lightingZones, filters],
   );
 
   /** Fetches per-trip lighting data and both routes. Resolves to null when superseded. */
@@ -91,7 +91,7 @@ export function useTrip(settings: Settings, avoidPoorLighting: boolean) {
 
       try {
         const request = { origin, destination: target, mode, language, avoidFeatures, signal };
-        const zones = filterActiveZones([...(crimeZones ?? []), ...lighting], filters);
+        const zones = filterActiveZones([...markedZones, ...(crimeZones ?? []), ...lighting], filters);
         const plan = await planTrip(routingProvider, request, zones);
         return signal.aborted ? null : { plan, request, zones };
       } catch (error) {
@@ -99,7 +99,7 @@ export function useTrip(settings: Settings, avoidPoorLighting: boolean) {
         throw error;
       }
     },
-    [avoidFerries, avoidHighways, avoidPoorLighting, avoidTolls, crimeZones, filters, language, mode],
+    [avoidFerries, avoidHighways, avoidPoorLighting, avoidTolls, crimeZones, filters, language, markedZones, mode],
   );
 
   const plan = useCallback(

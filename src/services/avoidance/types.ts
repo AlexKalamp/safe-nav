@@ -14,6 +14,8 @@ export interface ZoneProperties {
   source: string;
   /** ISO date of the figures, or null when the dataset does not say. */
   updated: string | null;
+  /** Marked by the user on this device, so always avoided. */
+  marked?: boolean;
 }
 
 export type AvoidanceZone = Feature<Polygon, ZoneProperties>;

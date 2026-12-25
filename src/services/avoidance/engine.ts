@@ -33,7 +33,7 @@ export function filterActiveZones(
 ): AvoidanceZone[] {
   return zones.filter(({ properties: p }) => {
     const crime = crimeThreshold < 100 && p.crimeScore !== null && p.crimeScore >= crimeThreshold;
-    return crime || (avoidPoorLighting && p.poorLighting);
+    return p.marked === true || crime || (avoidPoorLighting && p.poorLighting);
   });
 }
 

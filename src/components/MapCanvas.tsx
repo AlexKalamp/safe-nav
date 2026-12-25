@@ -5,11 +5,11 @@ import { StyleSheet } from 'react-native';
 import { DEFAULT_CENTER, DEFAULT_ZOOM, MAP_STYLES } from '../config/map';
 import { useSettings } from '../state/settings';
 import { RISK_COLORS } from '../theme';
-import { EMPTY, boundsOf, type MapCanvasProps } from './mapShared';
+import { FOCUS_ZOOM, boundsOf, focusCenter, type MapCanvasProps } from './mapShared';
 
 export function MapCanvas(props: MapCanvasProps) {
-  const { zones, showZones, routes, selected, destination, showUser, navigating, fitKey, recenterKey, userPosition, onLongPress, onZonePress } = props;
-  const { traveled, following, overviewKey, onUserPan } = props;
+  const { zones, routes, selected, destination, showUser, navigating, fitKey, recenterKey, userPosition, onLongPress, onZonePress } = props;
+  const { traveled, following, overviewKey, focus, onUserPan } = props;
   const tracking = navigating && following;
   const { isDark, colors } = useSettings();
   const camera = useRef<CameraRef>(null);
@@ -20,6 +20,11 @@ export function MapCanvas(props: MapCanvasProps) {
     camera.current?.fitBounds(bounds, { padding: { top: 140, bottom: 360, left: 48, right: 48 }, duration: 700 });
     // Only re-fit when a new plan arrives, not on every render.
   }, [fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!focus) return;
+    camera.current?.easeTo({ center: focusCenter(focus), zoom: FOCUS_ZOOM, duration: 500 });
+  }, [focus]);
 
   // Overview: the whole route, flat, until the user taps Re-centre.
   useEffect(() => {
@@ -81,7 +86,7 @@ export function MapCanvas(props: MapCanvasProps) {
 
       <GeoJSONSource
         id="zones"
-        data={showZones ? zoneData : EMPTY}
+        data={zoneData}
         onPress={(event) => {
           const id: unknown = event.nativeEvent.features[0]?.properties?.id;
           if (typeof id === 'string') onZonePress(id);

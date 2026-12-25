@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_CENTER, DEFAULT_ZOOM, MAP_STYLES } from '../config/map';
 import { useSettings } from '../state/settings';
 import { RISK_COLORS } from '../theme';
-import { EMPTY, boundsOf, type MapCanvasProps } from './mapShared';
+import { FOCUS_ZOOM, boundsOf, focusCenter, type MapCanvasProps } from './mapShared';
 import type { LngLat } from '../types';
 
 // The browser version of MapCanvas.tsx, drawn with MapLibre GL JS. Same props, same layers.
@@ -151,8 +151,8 @@ function addOverlay(map: maplibregl.Map, data: Overlay) {
 }
 
 export function MapCanvas(props: MapCanvasProps) {
-  const { zones, showZones, routes, selected, destination, showUser, navigating, fitKey, recenterKey, userPosition } = props;
-  const { traveled, following, overviewKey } = props;
+  const { zones, routes, selected, destination, showUser, navigating, fitKey, recenterKey, userPosition } = props;
+  const { traveled, following, overviewKey, focus } = props;
   const { isDark, colors } = useSettings();
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -160,8 +160,8 @@ export function MapCanvas(props: MapCanvasProps) {
   callbacks.current = props;
 
   const zoneData = useMemo<FeatureCollection>(
-    () => (showZones ? { type: 'FeatureCollection', features: zones } : EMPTY),
-    [zones, showZones],
+    () => ({ type: 'FeatureCollection', features: zones }),
+    [zones],
   );
   const routeData = useMemo<FeatureCollection<LineString>>(
     () => ({
@@ -295,6 +295,11 @@ export function MapCanvas(props: MapCanvasProps) {
     }
     if (following) map.easeTo({ center: userPosition, zoom: 17, pitch: 45, bearing: heading, duration: 800 });
   }, [userPosition, navigating, following, heading]);
+
+  useEffect(() => {
+    if (!focus) return;
+    mapRef.current?.easeTo({ center: focusCenter(focus), zoom: FOCUS_ZOOM, duration: 500 });
+  }, [focus]);
 
   // Overview: the whole route, flat, until the user taps Re-centre.
   useEffect(() => {

@@ -11,6 +11,7 @@ SafeNav is free and open source (MIT licence), uses open data from OpenStreetMap
 
 - **Two routes side by side:** the fastest one and, when flagged areas lie on the way, one that goes
   around them, each with its time and distance.
+- **Your own areas to avoid:** press and hold on the map to mark one, and routes go around it.
 - **Better-lit walks:** after dark, walking routes up to 10 km are compared by how much of each
   street has recorded lighting, how much is on main roads, and how many shops and services are
   nearby.
@@ -49,7 +50,8 @@ The phone app keeps giving directions with the screen locked.
 
 ### Picking a destination
 
-Search for a place, or press and hold on the map (right-click on a computer). Tap a shaded area on
+Search for a place, or press and hold on the map (right-click on a computer) and choose Directions
+here or Avoid this area. Tap an area you marked to stop avoiding it. Tap any other shaded area on
 the map to see why it is flagged, its source and when it was last updated.
 
 ## What SafeNav can and cannot tell you
@@ -74,7 +76,8 @@ area.
 
 ## Privacy
 
-- Your settings, saved places and recent searches stay on your device.
+- Your settings, saved places, recent searches and the list of areas you marked stay on your device.
+  When you plan a route, the shapes to avoid near it are sent along with it.
 - To plan a route, your start and end points are sent through the SafeNav server to
   [openrouteservice](https://openrouteservice.org). For lighting and street data, the area and route of
   your trip are sent to public [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) servers.

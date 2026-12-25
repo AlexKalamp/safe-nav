@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from '../components/IconButton';
 import { MapCanvas } from '../components/MapCanvas';
 import { NavigationOverlay } from '../components/NavigationOverlay';
+import { PointSheet } from '../components/PointSheet';
 import { RouteSheet } from '../components/RouteSheet';
 import { SafetySheet } from '../components/SafetySheet';
 import { SearchBar } from '../components/SearchBar';
@@ -11,6 +12,7 @@ import { ZoneSheet } from '../components/ZoneSheet';
 import { DEFAULT_CENTER } from '../config/map';
 import { useIsNight } from '../hooks/useIsNight';
 import { useLocation } from '../hooks/useLocation';
+import { useMarkedAreas } from '../hooks/useMarkedAreas';
 import { useNavigation } from '../hooks/useNavigation';
 import { usePlaces } from '../hooks/usePlaces';
 import { useTrip } from '../hooks/useTrip';
@@ -20,6 +22,7 @@ import type { Fix, RerouteResult } from '../services/navigation/session';
 import { prepareRoute, splitRoute } from '../services/navigation/progress';
 import { unlockSpeech } from '../services/navigation/unlockSpeech';
 import { pickReroute, RoutingError, type EvaluatedRoute, type Place, type RouteKind } from '../services/routing';
+import { areaToZone } from '../state/areasModel';
 import { samePlace } from '../state/placesModel';
 import { useSettings } from '../state/settings';
 import { shadow } from '../theme';
@@ -32,12 +35,16 @@ export function MapScreen() {
   const [navRoute, setNavRoute] = useState<EvaluatedRoute | null>(null);
   const { fix, setFix, status: locationStatus } = useLocation(navRoute !== null);
   const night = useIsNight(fix?.coordinates ?? DEFAULT_CENTER);
-  const trip = useTrip(settings, settings.lighting === 'on' || (settings.lighting === 'auto' && night));
+  const { markedZones, markArea, unmarkArea } = useMarkedAreas();
+  const trip = useTrip(settings, settings.lighting === 'on' || (settings.lighting === 'auto' && night), markedZones);
   const { places, toggleSaved, addRecent, clearRecent } = usePlaces();
   /** A start point other than the current location. Such trips can be previewed, not navigated. */
   const [customOrigin, setCustomOrigin] = useState<Place | null>(null);
   const [choosingOrigin, setChoosingOrigin] = useState(false);
   const [zoneId, setZoneId] = useState<string | null>(null);
+  /** A point pressed on the map, and the size of the area being marked there, if any. */
+  const [pressed, setPressed] = useState<LngLat | null>(null);
+  const [markRadiusM, setMarkRadiusM] = useState<number | null>(null);
   const [safetyOpen, setSafetyOpen] = useState(false);
   const { destination, state, plan, fetchPlan, clear, setDestination, activeZones } = trip;
   const [selected, setSelected] = useState<RouteKind>('safest');
@@ -124,9 +131,15 @@ export function MapScreen() {
     setChoosingOrigin(false);
   }, [clear]);
 
+  const closePoint = useCallback(() => {
+    setPressed(null);
+    setMarkRadiusM(null);
+  }, []);
+
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (safetyOpen) setSafetyOpen(false);
+      else if (pressed) closePoint();
       else if (zoneId) setZoneId(null);
       else if (navRoute) endNavigation();
       else if (choosingOrigin) setChoosingOrigin(false);
@@ -135,7 +148,7 @@ export function MapScreen() {
       return true;
     });
     return () => sub.remove();
-  }, [choosingOrigin, closeTrip, destination, endNavigation, navRoute, safetyOpen, zoneId]);
+  }, [choosingOrigin, closePoint, closeTrip, destination, endNavigation, navRoute, pressed, safetyOpen, zoneId]);
 
   const setPoint = (place: Place) => {
     if (choosingOrigin) {
@@ -149,16 +162,26 @@ export function MapScreen() {
     addRecent(place);
     setPoint(place);
   };
+  const droppedPin = (lngLat: LngLat): Place => ({ id: lngLat.join(','), title: t('droppedPin'), subtitle: '', coordinates: lngLat });
+  // The area being marked is previewed on the map before it is saved.
+  const preview = useMemo(
+    () => (pressed && markRadiusM !== null ? areaToZone({ id: 'preview', center: pressed, radiusM: markRadiusM }) : null),
+    [pressed, markRadiusM],
+  );
+  const mapZones = useMemo(() => {
+    const shown = showZones ? activeZones : [];
+    return preview ? [...shown, preview] : shown;
+  }, [activeZones, preview, showZones]);
   const zone = activeZones.find((z) => z.properties.id === zoneId) ?? null;
 
   return (
     <View style={styles.screen}>
       <MapCanvas
-        zones={activeZones}
-        showZones={showZones}
+        zones={mapZones}
         routes={navRoute ? [navRoute] : routes}
         selected={navRoute?.kind ?? chosen?.kind ?? selected}
-        destination={destination?.coordinates ?? null}
+        destination={pressed ?? destination?.coordinates ?? null}
+        focus={pressed}
         showUser={locationStatus === 'granted'}
         navigating={navRoute !== null}
         fitKey={fitKey}
@@ -168,10 +191,14 @@ export function MapScreen() {
         overviewKey={overviewKey}
         onUserPan={() => navRoute && setFollowing(false)}
         userPosition={here}
-        onLongPress={(lngLat) =>
-          !navRoute && setPoint({ id: lngLat.join(','), title: t('droppedPin'), subtitle: '', coordinates: lngLat })
-        }
-        onZonePress={(id) => !navRoute && setZoneId(id)}
+        onLongPress={(lngLat) => {
+          if (navRoute) return;
+          if (choosingOrigin) return setPoint(droppedPin(lngLat));
+          setZoneId(null);
+          setMarkRadiusM(null);
+          setPressed(lngLat);
+        }}
+        onZonePress={(id) => !navRoute && !pressed && setZoneId(id)}
       />
 
       {navRoute ? (
@@ -249,7 +276,7 @@ export function MapScreen() {
             </View>
           )}
 
-          {destination && origin && !choosingOrigin && (
+          {destination && origin && !choosingOrigin && !pressed && (
             <RouteSheet
               destinationName={destination.title}
               originName={customOrigin?.title ?? null}
@@ -272,7 +299,33 @@ export function MapScreen() {
               onClose={closeTrip}
             />
           )}
-          {zone && <ZoneSheet zone={zone} onClose={() => setZoneId(null)} />}
+          {zone && (
+            <ZoneSheet
+              zone={zone}
+              onRemove={() => {
+                unmarkArea(zone.properties.id);
+                setZoneId(null);
+              }}
+              onClose={() => setZoneId(null)}
+            />
+          )}
+          {pressed && (
+            <PointSheet
+              radiusM={markRadiusM}
+              onRadius={setMarkRadiusM}
+              onDirections={() => {
+                setPoint(droppedPin(pressed));
+                closePoint();
+              }}
+              onSave={() => {
+                if (markRadiusM !== null) markArea(pressed, markRadiusM);
+                // Otherwise the new area would be saved but invisible.
+                setShowZones(true);
+                closePoint();
+              }}
+              onClose={closePoint}
+            />
+          )}
           {safetyOpen && <SafetySheet position={here} trip={null} onClose={() => setSafetyOpen(false)} />}
         </>
       )}
