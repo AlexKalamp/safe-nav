@@ -1,6 +1,7 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatDistance, formatDuration, type TranslationKey } from '../i18n';
+import { avoidedZones, describeZones } from '../services/avoidance/explain';
 import type { EvaluatedRoute, RouteKind } from '../services/routing';
 import { useSettings } from '../state/settings';
 import type { CompareState, TripState } from '../hooks/useTrip';
@@ -33,8 +34,7 @@ export function RouteSheet(props: Props) {
 
   const zoneSummary = (route: EvaluatedRoute, other: EvaluatedRoute | null) => {
     if (route.kind !== 'fastest' && other) {
-      const ids = new Set(route.crossedZones.map((z) => z.properties.id));
-      const avoided = other.crossedZones.filter((z) => !ids.has(z.properties.id)).length;
+      const avoided = avoidedZones(route, other).length;
       if (avoided > 0) {
         const around = avoided === 1 ? t('avoidedOne') : t('avoidedMany', { n: avoided });
         return route.crossedZones.length === 0
@@ -68,6 +68,7 @@ export function RouteSheet(props: Props) {
             <MaterialIcons name={clean ? 'verified-user' : 'warning-amber'} size={16} color={clean ? colors.safest : colors.warning} />
             <Text style={[styles.zoneText, { color: clean ? colors.text : colors.warning }]}>{zoneSummary(route, other)}</Text>
           </View>
+          {active && <ZoneReasons route={route} other={other} />}
           {route.streets && (
             <Text style={[styles.streets, { color: colors.muted }]}>
               {t('litShare', {
@@ -151,7 +152,37 @@ export function RouteSheet(props: Props) {
   );
 }
 
+/** Why the selected route goes around or through flagged areas, one line per reason. */
+function ZoneReasons({ route, other }: { route: EvaluatedRoute; other: EvaluatedRoute | null }) {
+  const { t, colors } = useSettings();
+  const groups = [
+    { title: t('goesAround'), lines: other ? describeZones(avoidedZones(route, other), t) : [], color: colors.text },
+    { title: t('passesThrough'), lines: describeZones(route.crossedZones, t), color: colors.warning },
+  ].filter((g) => g.lines.length > 0);
+  if (groups.length === 0) return null;
+  return (
+    <View style={styles.reasons}>
+      {groups.map((g) => (
+        <View key={g.title}>
+          <Text style={[styles.reasonTitle, { color: colors.muted }]}>{g.title}</Text>
+          {g.lines.map((line) => (
+            <View key={line} style={styles.reasonRow}>
+              <Text style={[styles.reason, { color: g.color }]}>•</Text>
+              <Text style={[styles.reason, styles.reasonText, { color: g.color }]}>{line}</Text>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  reasons: { gap: 6, marginTop: 2 },
+  reasonTitle: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
+  reasonRow: { flexDirection: 'row', gap: 6 },
+  reason: { fontSize: 13, lineHeight: 18 },
+  reasonText: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   origin: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, marginBottom: 4 },
   originText: { fontSize: 15, flexShrink: 1 },

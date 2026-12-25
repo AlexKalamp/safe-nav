@@ -15,7 +15,7 @@ import { useNavigation } from '../hooks/useNavigation';
 import { usePlaces } from '../hooks/usePlaces';
 import { useTrip } from '../hooks/useTrip';
 import type { TranslationKey } from '../i18n';
-import type { AvoidanceZone } from '../services/avoidance';
+import { crimeProviders, type AvoidanceZone } from '../services/avoidance';
 import type { Fix, RerouteResult } from '../services/navigation/session';
 import { unlockSpeech } from '../services/navigation/unlockSpeech';
 import { pickReroute, RoutingError, type EvaluatedRoute, type Place, type RouteKind } from '../services/routing';
@@ -77,12 +77,16 @@ export function MapScreen() {
     if (planReady.safestError === 'too-long') keys.push('safestTooLong');
     else if (planReady.safestError) keys.push('noSafest');
     if (planReady.endpointZones.length > 0) keys.push('endpointZone');
+    // When nothing was avoided, say what was not checked, so "no flagged areas" is not read as "safe".
+    const avoidedSomething = planReady.safest !== null || planReady.lit !== null;
+    const lightingSkipped = settings.lighting === 'auto' && !night;
+    if (!avoidedSomething && lightingSkipped) keys.push(crimeProviders.length === 0 ? 'nothingCheckedDay' : 'lightingDaytime');
     if (trip.lightingFailed) keys.push('lightingFailed');
     if (trip.crimeFailed) keys.push('crimeFailed');
     if (trip.compareState === 'failed') keys.push('compareFailed');
     if (customOrigin) keys.push('previewHint');
     return keys;
-  }, [customOrigin, planReady, trip.compareState, trip.crimeFailed, trip.lightingFailed]);
+  }, [customOrigin, night, planReady, settings.lighting, trip.compareState, trip.crimeFailed, trip.lightingFailed]);
 
   const reroute = useCallback(
     async (from: LngLat): Promise<RerouteResult> => {

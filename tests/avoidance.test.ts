@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { filterActiveZones, loadZones, toAvoidMultiPolygon, zonesInBounds } from '../src/services/avoidance/engine';
+import { avoidedZones, describeZones } from '../src/services/avoidance/explain';
 import { wayToZone } from '../src/services/avoidance/lightingProviders';
+import { createTranslate } from '../src/i18n';
 import { parseZones } from '../src/services/avoidance/parseZones';
 import type { AvoidanceZone, CrimeDataProvider } from '../src/services/avoidance/types';
 import { TEST_ZONES } from './zoneFixture';
@@ -70,4 +72,25 @@ test('turns an unlit way into a trimmed polygon and skips stubs', () => {
   assert.equal(zone?.properties.poorLighting, true);
   assert.equal(zone?.properties.crimeScore, null);
   assert.equal(wayToZone({ id: 2, tags: {}, geometry: [{ lat: 40.64, lon: 22.94 }, { lat: 40.6401, lon: 22.94 }] }), null);
+});
+
+test('explains flagged areas by reason: crime one by one, unlit streets together', () => {
+  const t = createTranslate('en');
+  const street = (id: string, name: string): AvoidanceZone => wayToZone({ id: Number(id), tags: name ? { name } : {}, geometry: [{ lat: 40.64, lon: 22.94 }, { lat: 40.641, lon: 22.94 }] })!;
+  const crime = (id: string, score: number, source: string): AvoidanceZone => {
+    const [zone] = parseZones({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { id, name: id, crimeScore: score, source }, geometry: TEST_ZONES.features[0]!.geometry }] }, 'test');
+    return zone!;
+  };
+  assert.deepEqual(describeZones([], t), []);
+  assert.deepEqual(
+    describeZones([crime('Port', 62, ''), street('1', 'Odos A'), street('2', 'Odos A'), street('3', ''), crime('Centre', 84, 'City data')], t),
+    ['Centre: crime score 84/100, from City data', 'Port: crime score 62/100', '2 streets marked as unlit in OpenStreetMap: Odos A and 1 more'],
+  );
+  const many = ['A', 'B', 'C', 'D'].map((n, i) => street(String(10 + i), n));
+  assert.deepEqual(describeZones([...many, street('20', '')], t), ['5 streets marked as unlit in OpenStreetMap: A, B, C and 2 more']);
+});
+
+test('lists what one route avoids compared with another', () => {
+  const [a, b] = zones;
+  assert.deepEqual(avoidedZones({ crossedZones: [a!] }, { crossedZones: [a!, b!] }), [b]);
 });
