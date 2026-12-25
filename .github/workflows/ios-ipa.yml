@@ -51,6 +51,9 @@ jobs:
           fi
 
       - uses: actions/checkout@v7
+        with:
+          # The full history, to number the build.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
@@ -59,7 +62,14 @@ jobs:
 
       - name: Name the release
         id: tag
-        run: echo "tag=v$(node -p "require('./package.json').version")-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        # Major.minor from package.json, then the number of commits on the branch: v1.0.21, v1.0.22...
+        # It only grows along main, so releases sort in order, and both platforms agree on it.
+        run: |
+          build=$(git rev-list --count HEAD)
+          version="$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')").$build"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "APP_BUILD=$build" >> "$GITHUB_ENV"
 
       - run: npm ci
 
@@ -147,7 +157,7 @@ jobs:
       - name: Add to the Releases tab
         run: |
           # The other platform's build may already have created this release.
-          notes="Android: download SafeNav.apk on your phone and open it. iPhone: install SafeNav.ipa with AltStore or SideStore."
+          notes="Android: download SafeNav.apk on your phone and open it. iPhone: install SafeNav.ipa with AltStore or SideStore. Built from commit ${GITHUB_SHA::7}."
           # Builds with the API keys inside are marked as test builds, not for sharing.
           if [ "$KEYS_INSIDE" = "true" ]; then
             kind=--prerelease
@@ -157,7 +167,7 @@ jobs:
           fi
           gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" \
             --target "$GITHUB_SHA" \
-            --title "SafeNav $TAG" \
+            --title "SafeNav ${TAG#v}" \
             "$kind" \
             --notes "$notes" \
             || gh release view "$TAG" > /dev/null
