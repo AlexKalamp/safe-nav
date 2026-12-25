@@ -10,6 +10,26 @@
       "id": "thessaloniki",
       "name": { "en": "Thessaloniki", "el": "Θεσσαλονίκη" },
       "bounds": [22.85, 40.55, 23.02, 40.7]
+    },
+    {
+      "id": "patras",
+      "name": { "en": "Patras", "el": "Πάτρα" },
+      "bounds": [21.7, 38.19, 21.8, 38.31]
+    },
+    {
+      "id": "heraklion",
+      "name": { "en": "Heraklion", "el": "Ηράκλειο" },
+      "bounds": [25.08, 35.3, 25.18, 35.35]
+    },
+    {
+      "id": "volos",
+      "name": { "en": "Volos", "el": "Βόλος" },
+      "bounds": [22.9, 39.33, 23.0, 39.4]
+    },
+    {
+      "id": "rhodes",
+      "name": { "en": "Rhodes", "el": "Ρόδος" },
+      "bounds": [28.19, 36.41, 28.25, 36.46]
     }
   ],
   "incidents": [
@@ -282,6 +302,60 @@
       "coordinates": [22.9487, 40.6307],
       "radiusM": 80,
       "report": "https://www.thestival.gr/eidiseis/astynomika/thessaloniki-dyo-nearoi-arpaxan-me-ti-v/"
+    },
+    {
+      "id": "pat-2026-01-27",
+      "date": "2026-01-27",
+      "type": "robbery",
+      "place": { "en": "Favierou & Konstantinoupoleos", "el": "Φαβιέρου & Κωνσταντινουπόλεως" },
+      "coordinates": [21.74216, 38.25372],
+      "radiusM": 50,
+      "report": "https://www.pronews.gr/amyna-asfaleia/esoteriki-asfaleia/patra-20xronos-roma-epitethike-se-19xroni-kai-tis-arpakse-xrysi-alysida-apo-to-laimo/"
+    },
+    {
+      "id": "pat-2026-04-07",
+      "date": "2026-04-07",
+      "type": "assault",
+      "place": { "en": "Square by Agios Dionysios church", "el": "Πλατεία κοντά στον Άγιο Διονύσιο" },
+      "coordinates": [21.73888, 38.25384],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/patra-agrios-xylodarmos-nearou-apo-10-atoma-8-4/"
+    },
+    {
+      "id": "pat-2026-12-18",
+      "date": "2026-12-18",
+      "type": "robbery",
+      "place": { "en": "Frantzi, behind Agia Triada church", "el": "Φραντζή, πίσω από την Αγία Τριάδα" },
+      "coordinates": [21.73877, 38.23548],
+      "radiusM": 80,
+      "report": "https://pelop.gr/patra-listis-erixe-ilikiomeni-ston-dromo-kai-tis-arpaxe-mechri-kai-ti-vera-se-exelixi-oi-erevnes/"
+    },
+    {
+      "id": "her-2026-12-23",
+      "date": "2026-12-23",
+      "type": "attempted-robbery",
+      "place": { "en": "Streets around Theotokopoulou Park", "el": "Στενά γύρω από το πάρκο Θεοτοκόπουλου" },
+      "coordinates": [25.13332, 35.34009],
+      "radiusM": 120,
+      "report": "https://lawandorder.gr/irakleio-arpaxe-tin-tsanta-52chronis-kai-tin-erixe-sto-odostroma-espase-donti-kai-chreiastike-rammata/"
+    },
+    {
+      "id": "vol-2026-10-11",
+      "date": "2026-10-11",
+      "type": "assault",
+      "place": { "en": "Argonafton & Korai, seafront", "el": "Αργοναυτών & Κοραή, παραλία" },
+      "coordinates": [22.94342, 39.36071],
+      "radiusM": 50,
+      "report": "https://www.thestival.gr/eidiseis/astynomika/volos-agrios-xylodarmos-stin-paralia/"
+    },
+    {
+      "id": "rho-2026-07-23",
+      "date": "2026-07-23",
+      "type": "robbery",
+      "place": { "en": "Orfanidou pedestrian street", "el": "Πεζόδρομος Ορφανίδου" },
+      "coordinates": [28.21664, 36.45084],
+      "radiusM": 100,
+      "report": "https://www.ieidiseis.gr/ellada/831510/rodos-xylodarmos-listeia-norvigos-mpar/"
     }
   ]
 }

@@ -13,7 +13,7 @@ SafeNav is free and open source (MIT licence), uses open data from OpenStreetMap
   around them, each with its time and distance.
 - **Reported crimes along the way:** on walking routes, SafeNav asks about each reported street
   robbery or assault you would pass, and can go around that spot for this trip. It covers Athens,
-  Piraeus and Thessaloniki so far.
+  Piraeus and Thessaloniki, with a few reports from Patras, Heraklion, Volos and Rhodes.
 - **Your own areas to avoid:** press and hold on the map to mark one, and routes go around it.
 - **Better-lit walks:** after dark, walking routes up to 10 km are compared by how much of each
   street has recorded lighting, how much is on main roads, and how many shops and services are
