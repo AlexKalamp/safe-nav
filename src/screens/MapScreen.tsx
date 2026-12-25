@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from '../components/IconButton';
@@ -61,6 +61,15 @@ export function MapScreen() {
 
   const here = fix?.coordinates ?? null;
   const origin = customOrigin?.coordinates ?? here;
+
+  // Open the map where the user is, once, unless they have already moved it or started something.
+  const mapUntouched = useRef(true);
+  if (destination || pressed || choosingOrigin) mapUntouched.current = false;
+  useEffect(() => {
+    if (!here || !mapUntouched.current) return;
+    mapUntouched.current = false;
+    setRecenterKey((k) => k + 1);
+  }, [here]);
   const hasOrigin = origin !== null;
 
   // Plans when a destination is chosen and re-plans when routing settings change.
@@ -189,7 +198,10 @@ export function MapScreen() {
         traveled={traveled}
         following={following}
         overviewKey={overviewKey}
-        onUserPan={() => navRoute && setFollowing(false)}
+        onUserPan={() => {
+          mapUntouched.current = false;
+          if (navRoute) setFollowing(false);
+        }}
         userPosition={here}
         onLongPress={(lngLat) => {
           if (navRoute) return;

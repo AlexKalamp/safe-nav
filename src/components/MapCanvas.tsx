@@ -71,6 +71,10 @@ export function MapCanvas(props: MapCanvasProps) {
       logo={false}
       compassPosition={{ top: 140, right: 12 }}
       onLongPress={(event) => onLongPress(event.nativeEvent.lngLat)}
+      // While navigating, the camera reports this itself; see onTrackUserLocationChange.
+      onRegionWillChange={(event) => {
+        if (!navigating && event.nativeEvent.userInteraction) onUserPan();
+      }}
     >
       <Camera
         ref={camera}
