@@ -1,14 +1,10 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { AppState, PermissionsAndroid, Platform } from 'react-native';
+import { toFix } from '../location';
 import type { Fix } from './session';
 
 const TASK = 'safenav-navigation-location';
-
-export const toFix = ({ coords }: Location.LocationObject): Fix => ({
-  coordinates: [coords.longitude, coords.latitude],
-  accuracyM: coords.accuracy ?? 0,
-});
 
 type Listener = (fix: Fix) => void;
 let listener: Listener | null = null;

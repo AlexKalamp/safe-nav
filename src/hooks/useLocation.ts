@@ -1,7 +1,6 @@
-import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { toFix } from '../services/navigation/locationUpdates';
+import { hasLocationPermission, requestLocationPermission, watchLocation } from '../services/location';
 import type { Fix } from '../services/navigation/session';
 
 export type LocationStatus = 'pending' | 'granted' | 'denied';
@@ -12,8 +11,7 @@ export function useLocation(navigating: boolean) {
   const [status, setStatus] = useState<LocationStatus>('pending');
 
   const request = useCallback(async () => {
-    const { granted } = await Location.requestForegroundPermissionsAsync();
-    setStatus(granted ? 'granted' : 'denied');
+    setStatus((await requestLocationPermission()) ? 'granted' : 'denied');
   }, []);
 
   useEffect(() => {
@@ -25,8 +23,8 @@ export function useLocation(navigating: boolean) {
     if (status !== 'denied') return;
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
-      Location.getForegroundPermissionsAsync()
-        .then(({ granted }) => granted && setStatus('granted'))
+      hasLocationPermission()
+        .then((granted) => granted && setStatus('granted'))
         .catch(() => undefined);
     });
     return () => subscription.remove();
@@ -35,10 +33,12 @@ export function useLocation(navigating: boolean) {
   useEffect(() => {
     if (status !== 'granted' || navigating) return;
     let cancelled = false;
-    let subscription: Location.LocationSubscription | null = null;
-    Location.watchPositionAsync(
-      { accuracy: Location.Accuracy.High, distanceInterval: 15, timeInterval: 5000 },
-      (location) => setFix(toFix(location)),
+    let subscription: { remove: () => void } | null = null;
+    watchLocation(
+      { accuracy: 'high', distanceInterval: 15, timeInterval: 5000 },
+      setFix,
+      // A browser may only say no once updates start, e.g. after "Allow Once" expires.
+      (error) => error === 'denied' && !cancelled && setStatus('denied'),
     )
       .then((s) => {
         if (cancelled) s.remove();

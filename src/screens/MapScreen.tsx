@@ -208,7 +208,7 @@ export function MapScreen() {
           {destination && !origin && !choosingOrigin && (
             <View style={[styles.prompt, shadow, { backgroundColor: colors.surface, bottom: insets.bottom + 16 }]}>
               <Text style={[styles.promptText, { color: colors.text }]}>
-                {locationStatus === 'denied' ? t('locationNeeded') : t('locationWaiting')}
+                {locationStatus === 'denied' ? t(Platform.OS === 'web' ? 'locationNeededWeb' : 'locationNeeded') : t('locationWaiting')}
               </Text>
               {locationStatus === 'denied' && Platform.OS !== 'web' && (
                 <Pressable onPress={() => void Linking.openSettings()} accessibilityRole="button">
