@@ -37,8 +37,9 @@ export function useNavigation(options: Options) {
       mode: settings.mode,
       units: settings.units,
       language: settings.language,
+      // Read at speaking time, so muting works during the trip.
       speak: (text) => {
-        if (settings.voice) Speech.speak(text, { language: settings.language === 'el' ? 'el-GR' : 'en-GB' });
+        if (callbacks.current.settings.voice) Speech.speak(text, { language: settings.language === 'el' ? 'el-GR' : 'en-GB' });
       },
       requestRoute: (from) => callbacks.current.requestRoute(from),
     });
@@ -78,6 +79,12 @@ export function useNavigation(options: Options) {
       void Speech.stop();
     };
   }, [session]);
+
+  // Muting also cuts off a sentence already being spoken.
+  const { voice } = options.settings;
+  useEffect(() => {
+    if (!voice) void Speech.stop();
+  }, [voice]);
 
   const { route, alertZone } = snapshot;
   useEffect(() => callbacks.current.onRouteChange(route), [route]);
