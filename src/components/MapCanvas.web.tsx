@@ -1,8 +1,8 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
-import type { Feature, FeatureCollection, LineString, Point } from 'geojson';
+import type { Feature, FeatureCollection, LineString, Point, Position } from 'geojson';
 import * as maplibregl from 'maplibre-gl';
 import type { ExpressionSpecification, GeoJSONSource, MapLayerMouseEvent, MapMouseEvent, MapTouchEvent } from 'maplibre-gl';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_CENTER, DEFAULT_ZOOM, MAP_STYLES } from '../config/map';
 import type { AvoidanceZone } from '../services/avoidance/types';
 import type { EvaluatedRoute } from '../services/routing/types';
@@ -24,6 +24,14 @@ interface Props {
   fitKey: number;
   recenterKey: number;
   userPosition: LngLat | null;
+  /** The part of the navigation route already travelled, drawn grey. */
+  traveled: Position[];
+  /** While navigating: false once the user has moved the map. */
+  following: boolean;
+  /** Changing this shows the whole route while navigating. */
+  overviewKey: number;
+  /** The user dragged, zoomed or turned the map. */
+  onUserPan: () => void;
   onLongPress: (lngLat: LngLat) => void;
   onZonePress: (id: string) => void;
 }
@@ -52,14 +60,47 @@ function bearing([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): number {
   return (Math.atan2(y, x) / rad + 360) % 360;
 }
 
-const pointData = (point: LngLat | null): FeatureCollection<Point> => (point
-  ? { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: point }, properties: {} } satisfies Feature<Point>] }
+const pointData = (point: LngLat | null, properties: Record<string, unknown> = {}): FeatureCollection<Point> => (point
+  ? { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: point }, properties } satisfies Feature<Point>] }
   : { type: 'FeatureCollection', features: [] });
+
+const lineData = (points: Position[]): FeatureCollection<LineString> => ({
+  type: 'FeatureCollection',
+  features: points.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: points }, properties: {} }] : [],
+});
+
+const ARROW_SIZE = 56;
+
+/** The navigation arrow: a white-edged chevron pointing up, drawn once on a canvas. */
+function arrowImage(color: string): ImageData | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = ARROW_SIZE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const s = ARROW_SIZE;
+  ctx.beginPath();
+  ctx.moveTo(s / 2, s * 0.1);
+  ctx.lineTo(s * 0.85, s * 0.88);
+  ctx.lineTo(s / 2, s * 0.68);
+  ctx.lineTo(s * 0.15, s * 0.88);
+  ctx.closePath();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 4;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = color;
+  ctx.fill();
+  return ctx.getImageData(0, 0, s, s);
+}
 
 interface Overlay {
   zones: FeatureCollection;
   routes: FeatureCollection<LineString>;
   destination: FeatureCollection<Point>;
+  traveled: FeatureCollection<LineString>;
   user: FeatureCollection<Point>;
   isDark: boolean;
   colors: { safest: string; lit: string; fastest: string; primary: string };
@@ -97,6 +138,16 @@ function addOverlay(map: maplibregl.Map, data: Overlay) {
     },
   });
 
+  // The travelled part, greyed out over the route.
+  map.addSource('traveled', { type: 'geojson', data: data.traveled });
+  map.addLayer({
+    id: 'route-traveled',
+    type: 'line',
+    source: 'traveled',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': data.isDark ? '#5A6670' : '#A3ADB7', 'line-width': 6 },
+  });
+
   map.addSource('destination', { type: 'geojson', data: data.destination });
   map.addLayer({
     id: 'destination-dot',
@@ -106,16 +157,34 @@ function addOverlay(map: maplibregl.Map, data: Overlay) {
   });
 
   map.addSource('user', { type: 'geojson', data: data.user });
+  const arrow = arrowImage('#1A73E8');
+  if (arrow && !map.hasImage('user-arrow')) map.addImage('user-arrow', arrow, { pixelRatio: 2 });
+  map.addLayer({
+    id: 'user-arrow',
+    type: 'symbol',
+    source: 'user',
+    filter: ['==', ['get', 'navigating'], true],
+    layout: {
+      'icon-image': 'user-arrow',
+      'icon-rotate': ['get', 'bearing'],
+      'icon-rotation-alignment': 'map',
+      'icon-pitch-alignment': 'map',
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+    },
+  });
   map.addLayer({
     id: 'user-dot',
     type: 'circle',
     source: 'user',
+    filter: ['!=', ['get', 'navigating'], true],
     paint: { 'circle-radius': 8, 'circle-color': '#1A73E8', 'circle-stroke-width': 3, 'circle-stroke-color': '#FFFFFF' },
   });
 }
 
 export function MapCanvas(props: Props) {
   const { zones, showZones, routes, selected, destination, showUser, navigating, fitKey, recenterKey, userPosition } = props;
+  const { traveled, following, overviewKey } = props;
   const { isDark, colors } = useSettings();
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -137,13 +206,30 @@ export function MapCanvas(props: Props) {
     [routes, selected],
   );
   const destinationData = useMemo(() => pointData(destination), [destination]);
-  const userData = useMemo(() => pointData(showUser ? userPosition : null), [showUser, userPosition]);
+  // Direction of travel, from the last two positions far enough apart to mean movement.
+  const [heading, setHeading] = useState(0);
+  const lastPosition = useRef<LngLat | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    const previous = lastPosition.current;
+    if (!userPosition || !map) return;
+    if (!previous || map.project(previous).dist(map.project(userPosition)) > 6) {
+      if (previous) setHeading(bearing(previous, userPosition));
+      lastPosition.current = userPosition;
+    }
+  }, [userPosition]);
+  const userData = useMemo(
+    () => pointData(showUser ? userPosition : null, { navigating, bearing: heading }),
+    [showUser, userPosition, navigating, heading],
+  );
+  const traveledData = useMemo(() => lineData(navigating ? traveled : []), [navigating, traveled]);
 
   const overlay = useRef<Overlay | null>(null);
   overlay.current = {
     zones: zoneData,
     routes: routeData,
     destination: destinationData,
+    traveled: traveledData,
     user: userData,
     isDark,
     colors: { safest: colors.safest, lit: colors.lit, fastest: colors.fastest, primary: colors.primary },
@@ -181,6 +267,12 @@ export function MapCanvas(props: Props) {
     });
     for (const name of ['touchend', 'touchcancel', 'touchmove', 'movestart'] as const) map.on(name, cancelPress);
 
+    // Only moves made by hand carry the browser event; the app's own camera moves do not.
+    const byHand = (event: { originalEvent?: unknown }) => {
+      if (event.originalEvent) callbacks.current.onUserPan();
+    };
+    for (const name of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const) map.on(name, byHand);
+
     return () => {
       cancelPress();
       map.remove();
@@ -206,11 +298,12 @@ export function MapCanvas(props: Props) {
       ['zones', zoneData],
       ['routes', routeData],
       ['destination', destinationData],
+      ['traveled', traveledData],
       ['user', userData],
     ];
     for (const [id, data] of sources) map.getSource<GeoJSONSource>(id)?.setData(data);
     map.setPaintProperty('route-line', 'line-color', ['match', ['get', 'kind'], 'safest', colors.safest, 'lit', colors.lit, colors.fastest]);
-  }, [zoneData, routeData, destinationData, userData, colors]);
+  }, [zoneData, routeData, destinationData, traveledData, userData, colors]);
 
   useEffect(() => {
     const bounds = boundsOf(routes);
@@ -224,22 +317,23 @@ export function MapCanvas(props: Props) {
     mapRef.current?.flyTo({ center: userPosition, zoom: 15, duration: 600 });
   }, [recenterKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // While navigating, follow the user and turn the map in the direction of travel.
-  const lastPosition = useRef<LngLat | null>(null);
-  const heading = useRef(0);
+  // While navigating and following, keep the user in view and turn the map with them.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !userPosition) return;
-    const previous = lastPosition.current;
-    lastPosition.current = userPosition;
     if (!navigating) {
       if (map.getPitch() !== 0) map.easeTo({ pitch: 0, bearing: 0, duration: 500 });
       return;
     }
-    // Ignore GPS jitter when standing still: it would spin the map.
-    if (previous && map.project(previous).dist(map.project(userPosition)) > 6) heading.current = bearing(previous, userPosition);
-    map.easeTo({ center: userPosition, zoom: 17, pitch: 45, bearing: heading.current, duration: 800 });
-  }, [userPosition, navigating]);
+    if (following) map.easeTo({ center: userPosition, zoom: 17, pitch: 45, bearing: heading, duration: 800 });
+  }, [userPosition, navigating, following, heading]);
+
+  // Overview: the whole route, flat, until the user taps Re-centre.
+  useEffect(() => {
+    const bounds = boundsOf(routes);
+    if (overviewKey === 0 || !bounds) return;
+    mapRef.current?.fitBounds(bounds, { padding: FIT_PADDING, pitch: 0, bearing: 0, duration: 700 });
+  }, [overviewKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // zIndex 0 keeps MapLibre's own controls, such as the credits, under the app's sheets and buttons.
   return <div ref={container} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 0 }} />;

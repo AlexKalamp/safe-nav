@@ -1,5 +1,5 @@
 import { Camera, GeoJSONSource, Layer, Map, UserLocation, type CameraRef } from '@maplibre/maplibre-react-native';
-import type { Feature, FeatureCollection, LineString, Point } from 'geojson';
+import type { Feature, FeatureCollection, LineString, Point, Position } from 'geojson';
 import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { DEFAULT_CENTER, DEFAULT_ZOOM, MAP_STYLES } from '../config/map';
@@ -21,6 +21,14 @@ interface Props {
   fitKey: number;
   recenterKey: number;
   userPosition: LngLat | null;
+  /** The part of the navigation route already travelled, drawn grey. */
+  traveled: Position[];
+  /** While navigating: false once the user has moved the map. */
+  following: boolean;
+  /** Changing this shows the whole route while navigating. */
+  overviewKey: number;
+  /** The user dragged, zoomed or turned the map. */
+  onUserPan: () => void;
   onLongPress: (lngLat: LngLat) => void;
   onZonePress: (id: string) => void;
 }
@@ -37,6 +45,8 @@ function boundsOf(routes: EvaluatedRoute[]): BBox4 | null {
 
 export function MapCanvas(props: Props) {
   const { zones, showZones, routes, selected, destination, showUser, navigating, fitKey, recenterKey, userPosition, onLongPress, onZonePress } = props;
+  const { traveled, following, overviewKey, onUserPan } = props;
+  const tracking = navigating && following;
   const { isDark, colors } = useSettings();
   const camera = useRef<CameraRef>(null);
 
@@ -46,6 +56,13 @@ export function MapCanvas(props: Props) {
     camera.current?.fitBounds(bounds, { padding: { top: 140, bottom: 360, left: 48, right: 48 }, duration: 700 });
     // Only re-fit when a new plan arrives, not on every render.
   }, [fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Overview: the whole route, flat, until the user taps Re-centre.
+  useEffect(() => {
+    const bounds = boundsOf(routes);
+    if (overviewKey === 0 || !bounds) return;
+    camera.current?.fitBounds(bounds, { padding: { top: 180, bottom: 200, left: 48, right: 48 }, duration: 700 });
+  }, [overviewKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (recenterKey === 0 || !userPosition) return;
@@ -62,6 +79,13 @@ export function MapCanvas(props: Props) {
         .map((r) => ({ type: 'Feature', geometry: r.geometry, properties: { kind: r.kind, selected: r.kind === selected } })),
     }),
     [routes, selected],
+  );
+  const traveledData = useMemo<FeatureCollection<LineString>>(
+    () => ({
+      type: 'FeatureCollection',
+      features: navigating && traveled.length >= 2 ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: traveled }, properties: {} }] : [],
+    }),
+    [navigating, traveled],
   );
   const destinationData = useMemo<FeatureCollection<Point>>(
     () => (destination
@@ -82,9 +106,13 @@ export function MapCanvas(props: Props) {
       <Camera
         ref={camera}
         initialViewState={{ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM }}
-        trackUserLocation={navigating ? 'course' : undefined}
-        zoom={navigating ? 17 : undefined}
-        pitch={navigating ? 45 : 0}
+        trackUserLocation={tracking ? 'course' : undefined}
+        zoom={tracking ? 17 : undefined}
+        pitch={tracking ? 45 : navigating ? undefined : 0}
+        // The native map stops tracking by itself when the user pans; Re-centre turns it back on.
+        onTrackUserLocationChange={(event) => {
+          if (tracking && !event.nativeEvent.trackUserLocation) onUserPan();
+        }}
       />
 
       <GeoJSONSource
@@ -130,6 +158,15 @@ export function MapCanvas(props: Props) {
             'line-width': ['case', ['get', 'selected'], 6, 4],
             'line-opacity': ['case', ['get', 'selected'], 1, 0.55],
           }}
+        />
+      </GeoJSONSource>
+
+      <GeoJSONSource id="traveled" data={traveledData}>
+        <Layer
+          id="route-traveled"
+          type="line"
+          layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+          paint={{ 'line-color': isDark ? '#5A6670' : '#A3ADB7', 'line-width': 6 }}
         />
       </GeoJSONSource>
 

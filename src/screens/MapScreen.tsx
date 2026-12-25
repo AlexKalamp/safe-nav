@@ -17,6 +17,7 @@ import { useTrip } from '../hooks/useTrip';
 import type { TranslationKey } from '../i18n';
 import { crimeProviders, type AvoidanceZone } from '../services/avoidance';
 import type { Fix, RerouteResult } from '../services/navigation/session';
+import { prepareRoute, splitRoute } from '../services/navigation/progress';
 import { unlockSpeech } from '../services/navigation/unlockSpeech';
 import { pickReroute, RoutingError, type EvaluatedRoute, type Place, type RouteKind } from '../services/routing';
 import { samePlace } from '../state/placesModel';
@@ -44,6 +45,12 @@ export function MapScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [fitKey, setFitKey] = useState(0);
   const [recenterKey, setRecenterKey] = useState(0);
+  // During navigation: whether the map follows the user, the Overview trigger, and progress so far.
+  const [following, setFollowing] = useState(true);
+  const [overviewKey, setOverviewKey] = useState(0);
+  const [traveledM, setTraveledM] = useState(0);
+  const prepared = useMemo(() => (navRoute ? prepareRoute(navRoute) : null), [navRoute]);
+  const traveled = useMemo(() => (prepared ? splitRoute(prepared, traveledM).behind : []), [prepared, traveledM]);
 
   const here = fix?.coordinates ?? null;
   const origin = customOrigin?.coordinates ?? here;
@@ -106,6 +113,8 @@ export function MapScreen() {
 
   const endNavigation = useCallback(() => {
     setNavRoute(null);
+    setFollowing(true);
+    setTraveledM(0);
     clear();
   }, [clear]);
 
@@ -154,6 +163,10 @@ export function MapScreen() {
         navigating={navRoute !== null}
         fitKey={fitKey}
         recenterKey={recenterKey}
+        traveled={traveled}
+        following={following}
+        overviewKey={overviewKey}
+        onUserPan={() => navRoute && setFollowing(false)}
         userPosition={here}
         onLongPress={(lngLat) =>
           !navRoute && setPoint({ id: lngLat.join(','), title: t('droppedPin'), subtitle: '', coordinates: lngLat })
@@ -167,7 +180,18 @@ export function MapScreen() {
           zones={activeZones}
           requestRoute={reroute}
           onFix={setFix}
-          onRouteChange={setNavRoute}
+          onRouteChange={(route) => {
+            // A new route starts its own progress; the grey part restarts with it.
+            if (route !== navRoute) setTraveledM(0);
+            setNavRoute(route);
+          }}
+          onProgress={setTraveledM}
+          following={following}
+          onRecenter={() => setFollowing(true)}
+          onOverview={() => {
+            setFollowing(false);
+            setOverviewKey((k) => k + 1);
+          }}
           destination={destination?.title ?? t('droppedPin')}
           position={here}
           safetyOpen={safetyOpen}
@@ -272,18 +296,30 @@ interface ActiveNavigationProps {
   safetyOpen: boolean;
   onSafetyChange: (open: boolean) => void;
   onEnd: () => void;
+  /** Metres travelled along the current route. */
+  onProgress: (alongM: number) => void;
+  following: boolean;
+  onRecenter: () => void;
+  onOverview: () => void;
 }
 
 function ActiveNavigation(props: ActiveNavigationProps) {
-  const { destination, position, safetyOpen, onSafetyChange, onEnd, ...options } = props;
-  const { settings, t } = useSettings();
+  const { destination, position, safetyOpen, onSafetyChange, onEnd, onProgress, following, onRecenter, onOverview, ...options } = props;
+  const { settings, update, t } = useSettings();
   const navigation = useNavigation({ ...options, settings, t });
   const { progress, route } = navigation;
+  const alongM = progress?.alongM ?? 0;
+  useEffect(() => onProgress(alongM), [alongM, onProgress]);
   return (
     <>
       <NavigationOverlay
         {...navigation}
         onRetryReroute={navigation.retryReroute}
+        following={following}
+        muted={!settings.voice}
+        onRecenter={onRecenter}
+        onOverview={onOverview}
+        onToggleMute={() => update({ voice: !settings.voice })}
         onOpenSafety={() => onSafetyChange(true)}
         onEnd={onEnd}
       />

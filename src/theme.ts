@@ -13,6 +13,9 @@ export interface Palette {
   lit: string;
   warning: string;
   warningSurface: string;
+  /** The turn banner during navigation. */
+  banner: string;
+  onBanner: string;
 }
 
 export const palettes: Record<'light' | 'dark', Palette> = {
@@ -29,6 +32,8 @@ export const palettes: Record<'light' | 'dark', Palette> = {
     lit: '#7A48B8',
     warning: '#8A4B00',
     warningSurface: '#FFF1DC',
+    banner: '#0D5F5E',
+    onBanner: '#FFFFFF',
   },
   dark: {
     surface: '#13202A',
@@ -43,6 +48,8 @@ export const palettes: Record<'light' | 'dark', Palette> = {
     lit: '#BD9BF2',
     warning: '#FFC97A',
     warningSurface: '#3A2B14',
+    banner: '#11524F',
+    onBanner: '#FFFFFF',
   },
 };
 
