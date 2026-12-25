@@ -61,7 +61,7 @@ export function MapCanvas(props: Props) {
   useEffect(() => {
     const bounds = boundsOf(routes);
     if (overviewKey === 0 || !bounds) return;
-    camera.current?.fitBounds(bounds, { padding: { top: 180, bottom: 200, left: 48, right: 48 }, duration: 700 });
+    camera.current?.fitBounds(bounds, { padding: { top: 240, bottom: 200, left: 48, right: 48 }, duration: 700 });
   }, [overviewKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

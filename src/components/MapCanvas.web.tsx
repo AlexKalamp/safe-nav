@@ -43,6 +43,8 @@ maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 const LONG_PRESS_MS = 600;
 const FIT_PADDING = { top: 140, bottom: 360, left: 48, right: 48 };
+/** Clear of the turn banner, its cards and the trip summary. */
+const NAV_FIT_PADDING = { top: 240, bottom: 200, left: 48, right: 48 };
 
 function boundsOf(routes: EvaluatedRoute[]): BBox4 | null {
   const points = routes.flatMap((r) => r.geometry.coordinates);
@@ -332,7 +334,7 @@ export function MapCanvas(props: Props) {
   useEffect(() => {
     const bounds = boundsOf(routes);
     if (overviewKey === 0 || !bounds) return;
-    mapRef.current?.fitBounds(bounds, { padding: FIT_PADDING, pitch: 0, bearing: 0, duration: 700 });
+    mapRef.current?.fitBounds(bounds, { padding: NAV_FIT_PADDING, pitch: 0, bearing: 0, duration: 700 });
   }, [overviewKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // zIndex 0 keeps MapLibre's own controls, such as the credits, under the app's sheets and buttons.

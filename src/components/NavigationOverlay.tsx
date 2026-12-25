@@ -130,10 +130,11 @@ export function NavigationOverlay(props: Props) {
           <Pressable
             onPress={onRecenter}
             accessibilityRole="button"
+            accessibilityLabel={t('recenter')}
             style={({ pressed }) => [styles.recenter, shadow, { backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 }]}
           >
             <MaterialIcons name="navigation" size={20} color={colors.primary} />
-            <Text style={[styles.recenterText, { color: colors.primary }]}>{t('recenter')}</Text>
+            <Text style={[styles.recenterText, { color: colors.primary }]}>{t('recenterShort')}</Text>
           </Pressable>
         </View>
       )}
