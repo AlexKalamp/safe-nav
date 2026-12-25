@@ -32,7 +32,7 @@ export interface MapCanvasProps {
 
 
 export const FOCUS_ZOOM = 14.5;
-const FOCUS_OFFSET_PX = 140;
+const FOCUS_OFFSET_PX = 200;
 
 /** The map centre that shows `point` above a bottom sheet at FOCUS_ZOOM. */
 export function focusCenter([lng, lat]: LngLat): LngLat {

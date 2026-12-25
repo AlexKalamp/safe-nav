@@ -1,4 +1,5 @@
 import { MaterialIcons } from '@expo/vector-icons';
+import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatDistance, formatDuration, type TranslationKey } from '../i18n';
 import { avoidedZones, describeZones } from '../services/avoidance/explain';
@@ -18,6 +19,10 @@ interface Props {
   compareState: CompareState;
   selected: RouteKind;
   notices: TranslationKey[];
+  /** Reported crimes along each route. */
+  reported: Partial<Record<RouteKind, number>>;
+  /** A question about the chosen route. It takes the place of the notices until answered. */
+  prompt: ReactNode;
   onSelect: (kind: RouteKind) => void;
   onToggleSaved: () => void;
   onChangeOrigin: () => void;
@@ -27,7 +32,7 @@ interface Props {
 }
 
 export function RouteSheet(props: Props) {
-  const { destinationName, originName, saved, trip, compareState, selected, notices } = props;
+  const { destinationName, originName, saved, trip, compareState, selected, notices, reported, prompt } = props;
   const { onSelect, onToggleSaved, onChangeOrigin, onStart, onRetry, onClose } = props;
   const { settings, t, colors } = useSettings();
   const { units, language } = settings;
@@ -43,12 +48,14 @@ export function RouteSheet(props: Props) {
       }
     }
     const n = route.crossedZones.length;
+    const spots = reported[route.kind] ?? 0;
+    if (n === 0 && spots > 0) return spots === 1 ? t('passesReportOne') : t('passesReportMany', { n: spots });
     return n === 0 ? t('noZonesCrossed') : n === 1 ? t('crossesOne') : t('crossesMany', { n });
   };
 
   const card = (route: EvaluatedRoute, title: string, color: string, other: EvaluatedRoute | null) => {
     const active = route.kind === selected;
-    const clean = route.crossedZones.length === 0;
+    const clean = route.crossedZones.length === 0 && !reported[route.kind];
     return (
       <Pressable
         key={route.kind}
@@ -126,13 +133,14 @@ export function RouteSheet(props: Props) {
             {trip.plan.lit && card(trip.plan.lit, t('lit'), colors.lit, trip.plan.fastest)}
             {card(trip.plan.fastest, trip.plan.safest ? t('fastest') : t('onlyRoute'), trip.plan.safest || trip.plan.lit ? colors.fastest : colors.safest, null)}
           </View>
-          {compareState === 'loading' && (
+          {prompt}
+          {compareState === 'loading' && !prompt && (
             <View style={styles.comparing}>
               <ActivityIndicator size="small" color={colors.muted} />
               <Text style={{ color: colors.muted }}>{t('comparingStreets')}</Text>
             </View>
           )}
-          {notices.map((key) => (
+          {!prompt && notices.map((key) => (
             <View key={key} style={[styles.notice, { backgroundColor: colors.warningSurface }]}>
               <MaterialIcons name="info-outline" size={16} color={colors.warning} />
               <Text style={[styles.noticeText, { color: colors.warning }]}>{t(key)}</Text>

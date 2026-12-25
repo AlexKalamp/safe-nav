@@ -1,5 +1,5 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatDate } from '../i18n';
 import type { AvoidanceZone } from '../services/avoidance';
 import { useSettings } from '../state/settings';
@@ -16,7 +16,7 @@ interface Props {
 /** Why an area is flagged, and where that claim comes from. */
 export function ZoneSheet({ zone, onRemove, onClose }: Props) {
   const { settings, t, colors } = useSettings();
-  const { name, crimeScore, poorLighting, riskLevel, source, updated, marked } = zone.properties;
+  const { name, crimeScore, poorLighting, riskLevel, source, updated, marked, incident } = zone.properties;
   const row = (label: string, value: string) => (
     <View style={styles.row}>
       <Text style={[styles.label, { color: colors.muted }]}>{label}</Text>
@@ -42,6 +42,13 @@ export function ZoneSheet({ zone, onRemove, onClose }: Props) {
           >
             <MaterialIcons name="delete-outline" size={22} color={colors.warning} />
             <Text style={[styles.removeText, { color: colors.warning }]}>{t('removeArea')}</Text>
+          </Pressable>
+        </>
+      ) : incident ? (
+        <>
+          {row(t(`incident.${incident}`), updated ? formatDate(updated, settings.language) : t('notGiven'))}
+          <Pressable onPress={() => void Linking.openURL(source)} hitSlop={8} accessibilityRole="link">
+            <Text style={[styles.label, { color: colors.primary, fontWeight: '700' }]}>{t('readReport')}</Text>
           </Pressable>
         </>
       ) : (

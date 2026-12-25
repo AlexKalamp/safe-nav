@@ -5,7 +5,7 @@ const MAX_NAMES = 3;
 
 /**
  * Says in words why each zone is flagged, one line per reason: crime areas one by one with their
- * score and source, then areas the user marked and unlit streets, each counted together. Used to explain what a route avoids or passes through.
+ * score and source, spots with reported crimes by name, then areas the user marked and unlit streets, each counted together. Used to explain what a route avoids or passes through.
  */
 export function describeZones(zones: AvoidanceZone[], t: Translate): string[] {
   const lines: string[] = [];
@@ -19,6 +19,9 @@ export function describeZones(zones: AvoidanceZone[], t: Translate): string[] {
     const params = { name: p.name || t('unnamedArea'), score: p.crimeScore ?? 0, source: p.source };
     lines.push(t(p.source ? 'reasonCrimeSource' : 'reasonCrime', params));
   }
+
+  const spots = zones.flatMap(({ properties: p }) => (p.incident ? [t('reasonIncident', { place: p.name, type: t(`incident.${p.incident}`).toLowerCase() })] : []));
+  lines.push(...new Set(spots));
 
   const marked = zones.filter((z) => z.properties.marked).length;
   if (marked > 0) lines.push(marked === 1 ? t('reasonMarkedOne') : t('reasonMarkedMany', { n: marked }));

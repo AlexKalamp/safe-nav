@@ -1,4 +1,5 @@
 import { streetsQuery, unlitQuery } from '../../src/services/overpass/queries';
+import incidents from './incidents.json';
 
 /**
  * Holds the API keys for the app and caches street data. Coordinates pass through in request
@@ -32,6 +33,7 @@ const PROFILES = new Set(['foot-walking', 'driving-car']);
 const SEARCH_PARAMS = ['text', 'lang', 'limit', 'format', 'filter', 'bias'];
 const MAX_BODY_BYTES = 300_000;
 const STREET_DATA_TTL_S = 86_400;
+const INCIDENTS_TTL_S = 3_600;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -155,6 +157,11 @@ export default {
       if (rest.length === 0) {
         if (request.method === 'POST' && area === 'directions' && name) return await directions(request, name, env);
         if (request.method === 'GET' && area === 'autocomplete' && !name) return await autocomplete(url, env);
+        if (request.method === 'GET' && area === 'incidents' && !name) {
+          const response = json(200, incidents);
+          response.headers.set('Cache-Control', `public, max-age=${INCIDENTS_TTL_S}`);
+          return response;
+        }
         if (request.method === 'POST' && area === 'overpass' && (name === 'unlit' || name === 'streets')) {
           return await streetData(request, name, context);
         }

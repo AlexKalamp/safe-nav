@@ -39,6 +39,7 @@ needs the repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and
 | --- | --- |
 | `POST /api/directions/foot-walking` or `/driving-car` | openrouteservice directions |
 | `GET /api/autocomplete?text=…` | Geoapify autocomplete |
+| `GET /api/incidents` | None: the database in `src/incidents.json` |
 | `POST /api/overpass/unlit` with `{ "bbox": [w, s, e, n] }` | Streets tagged `lit=no` |
 | `POST /api/overpass/streets` with `{ "lines": [[[lng, lat], …]] }` | Streets and places along routes |
 
@@ -46,6 +47,20 @@ The Overpass endpoints build their queries from these fields and never accept a 
 
 Anyone who finds the address can call the API within the rate limit. The Worker protects the keys,
 not the providers' quotas.
+
+## Reported crimes
+
+`src/incidents.json` lists street robberies and assaults from news reports, and `GET /api/incidents`
+serves it, so phones get updates without a new version of the app. What goes in:
+
+- robberies and assaults in public, at a named junction, square, station or building. A long street
+  or a neighbourhood is not exact enough;
+- each incident once, however many sites report it, with a link to one report;
+- the date, type and place only. Nothing about suspects or victims.
+
+`radiusM` is how far from the point still counts as the place. Incidents stop showing after 12
+months. To update, run `node scripts/collect-incidents.mjs` from the project folder, read the reports
+it lists, add the ones that fit, set `updated`, and run `npm test`.
 
 ## Street data
 

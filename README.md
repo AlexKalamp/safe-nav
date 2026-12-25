@@ -11,6 +11,9 @@ SafeNav is free and open source (MIT licence), uses open data from OpenStreetMap
 
 - **Two routes side by side:** the fastest one and, when flagged areas lie on the way, one that goes
   around them, each with its time and distance.
+- **Reported crimes along the way:** on walking routes, SafeNav asks about each reported street
+  robbery or assault you would pass, and can go around that spot for this trip. It covers Athens,
+  Piraeus and Thessaloniki so far.
 - **Your own areas to avoid:** press and hold on the map to mark one, and routes go around it.
 - **Better-lit walks:** after dark, walking routes up to 10 km are compared by how much of each
   street has recorded lighting, how much is on main roads, and how many shops and services are
@@ -64,8 +67,9 @@ emergency.
   the app shows how much of each route is not recorded. Lighting data comes from free public
   servers that are often busy. When they don't answer in time, routes are planned without it and
   the app says so.
-- **No crime data is included yet.** Areas can only be flagged by crime once a source with
-  street-level detail is connected (see [Flagged areas](#flagged-areas)). Official statistics for
+- **Reported crimes are a small part of what happens.** They come from news reports of the past 12
+  months that name an exact place, which most don't. News covers some areas more than others, so a
+  route with no reports is not proven safe. Each one links to its report. Official statistics for
   Greece are published by region, which is too coarse for routing.
 - **Shops and services** are counted from OpenStreetMap. The app does not know whether they are
   open.

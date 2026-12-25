@@ -16,6 +16,8 @@ export interface ZoneProperties {
   updated: string | null;
   /** Marked by the user on this device, so always avoided. */
   marked?: boolean;
+  /** A reported crime the user chose to go around on this trip. */
+  incident?: 'robbery' | 'attempted-robbery' | 'assault';
 }
 
 export type AvoidanceZone = Feature<Polygon, ZoneProperties>;

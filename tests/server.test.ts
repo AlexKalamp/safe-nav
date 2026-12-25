@@ -101,3 +101,13 @@ test('falls back to the next Overpass server when one refuses', async () => {
   assert.equal(requests.length, 2);
   assert.notEqual(new URL(requests[0]!.url).hostname, new URL(requests[1]!.url).hostname);
 });
+
+test('serves the incident database', async () => {
+  const { response, requests } = call('/api/incidents');
+  const result = await response;
+  assert.equal(result.status, 200);
+  assert.ok(result.headers.get('Cache-Control')?.includes('max-age'));
+  const body: unknown = await result.json();
+  assert.ok(typeof body === 'object' && body !== null && 'incidents' in body && Array.isArray(body.incidents) && body.incidents.length > 0);
+  assert.equal(requests.length, 0);
+});

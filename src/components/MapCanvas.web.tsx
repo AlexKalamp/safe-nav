@@ -275,7 +275,8 @@ export function MapCanvas(props: MapCanvasProps) {
 
   useEffect(() => {
     const bounds = boundsOf(routes);
-    if (!bounds || navigating) return;
+    // A focused point keeps the view; the route is fitted again once it is cleared.
+    if (!bounds || navigating || focus) return;
     mapRef.current?.fitBounds(bounds, { padding: FIT_PADDING, duration: 700 });
     // Only re-fit when a new plan arrives, not on every render.
   }, [fitKey]); // eslint-disable-line react-hooks/exhaustive-deps

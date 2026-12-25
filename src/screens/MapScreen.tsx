@@ -3,6 +3,7 @@ import { BackHandler, Linking, Modal, Platform, Pressable, StyleSheet, Text, Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from '../components/IconButton';
 import { MapCanvas } from '../components/MapCanvas';
+import { IncidentPrompt } from '../components/IncidentPrompt';
 import { NavigationOverlay } from '../components/NavigationOverlay';
 import { PointSheet } from '../components/PointSheet';
 import { RouteSheet } from '../components/RouteSheet';
@@ -10,6 +11,7 @@ import { SafetySheet } from '../components/SafetySheet';
 import { SearchBar } from '../components/SearchBar';
 import { ZoneSheet } from '../components/ZoneSheet';
 import { DEFAULT_CENTER } from '../config/map';
+import { useIncidents } from '../hooks/useIncidents';
 import { useIsNight } from '../hooks/useIsNight';
 import { useLocation } from '../hooks/useLocation';
 import { useMarkedAreas } from '../hooks/useMarkedAreas';
@@ -17,7 +19,8 @@ import { useNavigation } from '../hooks/useNavigation';
 import { usePlaces } from '../hooks/usePlaces';
 import { useTrip } from '../hooks/useTrip';
 import type { TranslationKey } from '../i18n';
-import { crimeProviders, type AvoidanceZone } from '../services/avoidance';
+import type { AvoidanceZone } from '../services/avoidance';
+import { incidentToZone } from '../services/incidents';
 import type { Fix, RerouteResult } from '../services/navigation/session';
 import { prepareRoute, splitRoute } from '../services/navigation/progress';
 import { unlockSpeech } from '../services/navigation/unlockSpeech';
@@ -36,7 +39,12 @@ export function MapScreen() {
   const { fix, setFix, status: locationStatus } = useLocation(navRoute !== null);
   const night = useIsNight(fix?.coordinates ?? DEFAULT_CENTER);
   const { markedZones, markArea, unmarkArea } = useMarkedAreas();
-  const trip = useTrip(settings, settings.lighting === 'on' || (settings.lighting === 'auto' && night), markedZones);
+  /** Where the current trip goes, so answers about it are forgotten when it changes. */
+  const [tripId, setTripId] = useState<string | null>(null);
+  const incidents = useIncidents({ enabled: settings.mode === 'walking', language: settings.language, tripId });
+  const { incidentZones } = incidents;
+  const ownZones = useMemo(() => [...markedZones, ...incidentZones], [markedZones, incidentZones]);
+  const trip = useTrip(settings, settings.lighting === 'on' || (settings.lighting === 'auto' && night), ownZones);
   const { places, toggleSaved, addRecent, clearRecent } = usePlaces();
   /** A start point other than the current location. Such trips can be previewed, not navigated. */
   const [customOrigin, setCustomOrigin] = useState<Place | null>(null);
@@ -47,6 +55,7 @@ export function MapScreen() {
   const [markRadiusM, setMarkRadiusM] = useState<number | null>(null);
   const [safetyOpen, setSafetyOpen] = useState(false);
   const { destination, state, plan, fetchPlan, clear, setDestination, activeZones } = trip;
+  useEffect(() => setTripId(destination?.coordinates.join(',') ?? null), [destination]);
   const [selected, setSelected] = useState<RouteKind>('safest');
   const [showZones, setShowZones] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -94,6 +103,21 @@ export function MapScreen() {
   );
   const chosen = routes.find((r) => r.kind === selected) ?? routes[0] ?? null;
 
+  const { coverage, question, pending } = useMemo(
+    () => incidents.check(navRoute ? null : chosen, [origin, destination?.coordinates].filter((p): p is LngLat => !!p)),
+    [incidents.check, navRoute, chosen, origin, destination], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  const reported = useMemo(
+    () => Object.fromEntries(routes.map((r) => [r.kind, incidents.countOn(r)])),
+    [incidents.countOn, routes], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  // The map moves to each spot asked about; afterwards, show the whole route again.
+  const asking = question !== null;
+  useEffect(() => {
+    if (!asking && planReady) setFitKey((k) => k + 1);
+  }, [asking]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const notices = useMemo(() => {
     const keys: TranslationKey[] = [];
     if (!planReady) return keys;
@@ -103,13 +127,16 @@ export function MapScreen() {
     // When nothing was avoided, say what was not checked, so "no flagged areas" is not read as "safe".
     const avoidedSomething = planReady.safest !== null || planReady.lit !== null;
     const lightingSkipped = settings.lighting === 'auto' && !night;
-    if (!avoidedSomething && lightingSkipped) keys.push(crimeProviders.length === 0 ? 'nothingCheckedDay' : 'lightingDaytime');
+    if (!avoidedSomething && lightingSkipped) keys.push('lightingDaytime');
+    if (coverage === 'none') keys.push('incidentsNone');
+    if (coverage === 'not-covered') keys.push('incidentsNotCovered');
+    if (coverage === 'failed') keys.push('incidentsFailed');
     if (trip.lightingFailed) keys.push('lightingFailed');
     if (trip.crimeFailed) keys.push('crimeFailed');
     if (trip.compareState === 'failed') keys.push('compareFailed');
     if (customOrigin) keys.push('previewHint');
     return keys;
-  }, [customOrigin, night, planReady, settings.lighting, trip.compareState, trip.crimeFailed, trip.lightingFailed]);
+  }, [coverage, customOrigin, night, planReady, settings.lighting, trip.compareState, trip.crimeFailed, trip.lightingFailed]);
 
   const reroute = useCallback(
     async (from: LngLat): Promise<RerouteResult> => {
@@ -179,8 +206,9 @@ export function MapScreen() {
   );
   const mapZones = useMemo(() => {
     const shown = showZones ? activeZones : [];
-    return preview ? [...shown, preview] : shown;
-  }, [activeZones, preview, showZones]);
+    const asked = question ? [incidentToZone(question.incident, settings.language)] : [];
+    return [...shown, ...asked, ...(preview ? [preview] : [])];
+  }, [activeZones, preview, question, settings.language, showZones]);
   const zone = activeZones.find((z) => z.properties.id === zoneId) ?? null;
 
   return (
@@ -190,7 +218,7 @@ export function MapScreen() {
         routes={navRoute ? [navRoute] : routes}
         selected={navRoute?.kind ?? chosen?.kind ?? selected}
         destination={pressed ?? destination?.coordinates ?? null}
-        focus={pressed}
+        focus={pressed ?? question?.incident.coordinates ?? null}
         showUser={locationStatus === 'granted'}
         navigating={navRoute !== null}
         fitKey={fitKey}
@@ -299,6 +327,21 @@ export function MapScreen() {
               compareState={trip.compareState}
               selected={chosen?.kind ?? 'fastest'}
               notices={notices}
+              reported={reported}
+              prompt={
+                question && (
+                  <IncidentPrompt
+                    question={question}
+                    canAvoidAll={pending.filter((q) => q.avoidable).length > 1}
+                    onAvoid={() => incidents.answer([question.incident], 'avoid', pending.length - 1)}
+                    onKeep={() => incidents.answer([question.incident], 'keep', pending.length - 1)}
+                    onAvoidAll={() => {
+                      const spots = pending.filter((q) => q.avoidable).map((q) => q.incident);
+                      incidents.answer(spots, 'avoid', pending.length - spots.length);
+                    }}
+                  />
+                )
+              }
               onSelect={setSelected}
               onStart={() => {
                 if (customOrigin) setCustomOrigin(null);

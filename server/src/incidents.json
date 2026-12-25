@@ -1,0 +1,287 @@
+{
+  "updated": "2026-12-25",
+  "cities": [
+    {
+      "id": "athens",
+      "name": { "en": "Athens and Piraeus", "el": "Αθήνα και Πειραιάς" },
+      "bounds": [23.6, 37.85, 23.87, 38.1]
+    },
+    {
+      "id": "thessaloniki",
+      "name": { "en": "Thessaloniki", "el": "Θεσσαλονίκη" },
+      "bounds": [22.85, 40.55, 23.02, 40.7]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "ath-2026-01-08",
+      "date": "2026-01-08",
+      "type": "assault",
+      "place": { "en": "Kampani & Agiou Meletiou", "el": "Καμπάνη & Αγίου Μελετίου" },
+      "coordinates": [23.72819, 38.00077],
+      "radiusM": 50,
+      "report": "https://www.pronews.gr/amyna-asfaleia/esoteriki-asfaleia/agrios-ksylodarmos-15xronis-apo-anilikes-ston-agio-panteleimona-tesseris-syllipseis/"
+    },
+    {
+      "id": "ath-2026-01-23",
+      "date": "2026-01-23",
+      "type": "assault",
+      "place": { "en": "Ethnikis Antistaseos & Trachonon, Alimos", "el": "Εθνικής Αντιστάσεως & Τραχώνων, Άλιμος" },
+      "coordinates": [23.74253, 37.91745],
+      "radiusM": 50,
+      "report": "https://www.ieidiseis.gr/ellada/679703/alimos-agrios-xylodarmos-13chronoy-apo-synomilikoys-toy-espasan-to-zygomatiko/"
+    },
+    {
+      "id": "ath-2026-02-02",
+      "date": "2026-02-02",
+      "type": "robbery",
+      "place": { "en": "Metaxourgeio metro station", "el": "Σταθμός μετρό Μεταξουργείο" },
+      "coordinates": [23.72137, 37.98585],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/synelifthisan-dyo-atoma-listeia-epivati-metro-4-2/"
+    },
+    {
+      "id": "ath-2026-02",
+      "date": "2026-02",
+      "type": "robbery",
+      "place": { "en": "Larissa Station metro", "el": "Σταθμός μετρό Σταθμός Λαρίσης" },
+      "coordinates": [23.72071, 37.99228],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/metaxourgeio-eklepse-alysida-metro-tunel-26-2/"
+    },
+    {
+      "id": "ath-2026-03-11",
+      "date": "2026-03-11",
+      "type": "robbery",
+      "place": { "en": "Agia Marina metro station", "el": "Σταθμός μετρό Αγία Μαρίνα" },
+      "coordinates": [23.66712, 37.9969],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/dyo-atoma-listepsan-andra-metro-agia-marina-14-3/"
+    },
+    {
+      "id": "ath-2026-04-15",
+      "date": "2026-04-15",
+      "type": "robbery",
+      "place": { "en": "Viktoros Ougo 25, Metaxourgeio", "el": "Βίκτωρος Ουγκώ 25, Μεταξουργείο" },
+      "coordinates": [23.72006, 37.98667],
+      "radiusM": 50,
+      "report": "https://lawandorder.gr/metaxourgeio-andras-travma-aichmiro-antikeimeno-16-4/"
+    },
+    {
+      "id": "ath-2026-05-03",
+      "date": "2026-05-03",
+      "type": "assault",
+      "place": { "en": "Vouliagmenis & Ilia Iliou, Neos Kosmos", "el": "Βουλιαγμένης & Ηλία Ηλιού, Νέος Κόσμος" },
+      "coordinates": [23.73426, 37.95905],
+      "radiusM": 50,
+      "report": "https://lawandorder.gr/neos-kosmos-kamera-kategrapse-symmoria-anilikon-4-5/"
+    },
+    {
+      "id": "ath-2026-09-11",
+      "date": "2026-09-11",
+      "type": "robbery",
+      "place": { "en": "Near Victoria Square", "el": "Κοντά στην πλατεία Βικτωρίας" },
+      "coordinates": [23.7296, 37.9931],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/plateia-viktorias-synelifthisan-dyo-aigyptioi-gia-tin-agria-epithesi-se-80chroni/"
+    },
+    {
+      "id": "ath-2026-10-02",
+      "date": "2026-10-02",
+      "type": "robbery",
+      "place": { "en": "Outside Nikaia metro station", "el": "Έξω από τον σταθμό μετρό Νίκαια" },
+      "coordinates": [23.64732, 37.96575],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/nikaia-sygklonizei-i-mitera-tis-egkyou-pou-dechthike-epithesi-tin-erixe-kato-kai-tin-klotsouse-stin-koilia/"
+    },
+    {
+      "id": "ath-2026-10-13",
+      "date": "2026-10-13",
+      "type": "robbery",
+      "place": { "en": "Ionias, near Agiou Meletiou", "el": "Ιωνίας, κοντά στην Αγίου Μελετίου" },
+      "coordinates": [23.72319, 38.0014],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/apokleistiko-vinteo-agrios-xylodarmos-ilikiomenou-agio-panteleimona-alysida/"
+    },
+    {
+      "id": "ath-2026-11-01",
+      "date": "2026-11-01",
+      "type": "robbery",
+      "place": { "en": "Korydallos metro station", "el": "Σταθμός μετρό Κορυδαλλός" },
+      "coordinates": [23.6504, 37.97704],
+      "radiusM": 80,
+      "report": "https://www.pronews.gr/amyna-asfaleia/esoteriki-asfaleia/korydallos-synelifthisan-dyo-nearoi-gia-listeia-se-varos-15xronou-sto-metro/"
+    },
+    {
+      "id": "ath-2026-11-06",
+      "date": "2026-11-06",
+      "type": "robbery",
+      "place": { "en": "Monastiraki metro station", "el": "Σταθμός μετρό Μοναστηράκι" },
+      "coordinates": [23.72562, 37.97609],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/monastiraki-vinteo-apo-ti-listeia-sto-metro-gronthokopisan-kai-klotsisan-21chrono-gia-mia-alysida/"
+    },
+    {
+      "id": "ath-2026-11-09",
+      "date": "2026-11-09",
+      "type": "robbery",
+      "place": { "en": "Vouliagmenis Avenue, near Alimos metro", "el": "Λεωφόρος Βουλιαγμένης, κοντά στο μετρό Άλιμος" },
+      "coordinates": [23.74422, 37.91809],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/argyroupoli-treis-anilikoi-arpaxan-chryses-alysides-apo-ton-laimo-64chronou-synelifthisan-apo-ti-di-as/"
+    },
+    {
+      "id": "ath-2026-11-21",
+      "date": "2026-11-21",
+      "type": "robbery",
+      "place": { "en": "Outside the Liosion bus station (KTEL)", "el": "Έξω από τα ΚΤΕΛ Λιοσίων" },
+      "coordinates": [23.7225, 38.0101],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/22-11-agios-panteleimonas-dyo-anilikoi-listeia-83chroni-ktele-liosion-alysida/"
+    },
+    {
+      "id": "ath-2026-11-22",
+      "date": "2026-11-22",
+      "type": "robbery",
+      "place": { "en": "Outside Attiki station", "el": "Έξω από τον σταθμό Αττική" },
+      "coordinates": [23.72283, 37.99952],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/isap-attiki-tesseris-allodapoi-arpaxan-me-ti-via-alysida-apo-25chrono-tous-synelave-i-omada-di-as/"
+    },
+    {
+      "id": "ath-2026-12-04",
+      "date": "2026-12-04",
+      "type": "robbery",
+      "place": { "en": "Outside Larissa Station metro", "el": "Έξω από τον σταθμό μετρό Σταθμός Λαρίσης" },
+      "coordinates": [23.72071, 37.99228],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/stathmos-larisis-15chronos-aigyptios-listeia-5-12/"
+    },
+    {
+      "id": "ath-2026-12-12",
+      "date": "2026-12-12",
+      "type": "robbery",
+      "place": { "en": "Victoria Square", "el": "Πλατεία Βικτωρίας" },
+      "coordinates": [23.7296, 37.9931],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/anilikos-alysida-49chroni-plateia-viktorias-14-12/"
+    },
+    {
+      "id": "skg-2026-02-14",
+      "date": "2026-02-14",
+      "type": "robbery",
+      "place": { "en": "Bus stop near Ippokrateio hospital", "el": "Στάση κοντά στο Ιπποκράτειο νοσοκομείο" },
+      "coordinates": [22.962, 40.6128],
+      "radiusM": 100,
+      "report": "https://www.thestival.gr/eidiseis/dikastika/thessaloniki-tromos-gia-22chroni-konta-st/"
+    },
+    {
+      "id": "skg-2026-03-04",
+      "date": "2026-03-04",
+      "type": "robbery",
+      "place": { "en": "Kamara", "el": "Καμάρα" },
+      "coordinates": [22.9518, 40.63219],
+      "radiusM": 80,
+      "report": "https://www.thestival.gr/eidiseis/dikastika/thessaloniki-eleytheros-me-perioristi-9/"
+    },
+    {
+      "id": "skg-2026-03-17",
+      "date": "2026-03-17",
+      "type": "robbery",
+      "place": { "en": "Navarinou Square", "el": "Πλατεία Ναυαρίνου" },
+      "coordinates": [22.9487, 40.6307],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/thessaloniki-synelifthisan-anilikoi-listeia-18-3/"
+    },
+    {
+      "id": "skg-2026-07-09",
+      "date": "2026-07-09",
+      "type": "robbery",
+      "place": { "en": "Venizelou metro & Egnatia", "el": "Μετρό Βενιζέλου & Εγνατία" },
+      "coordinates": [22.94198, 40.637],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/apokleistiko-lo-synelifthisan-treis-roma-gia-listeies-kiniton-thessaloniki-9-7/"
+    },
+    {
+      "id": "skg-2026-08-14",
+      "date": "2026-08-14",
+      "type": "robbery",
+      "place": { "en": "Nea Paralia, by Makedonia Palace", "el": "Νέα Παραλία, στο ύψος του Μακεδονία Παλλάς" },
+      "coordinates": [22.9523, 40.6181],
+      "radiusM": 100,
+      "report": "https://lawandorder.gr/apokleistikolo-listeia-se-varos-astynomikou-sti-thessaloniki-tesseris-drastes-ton-xylokopisan-kai-tou-eklepsan-400-evro/"
+    },
+    {
+      "id": "skg-2026-08-25",
+      "date": "2026-08-25",
+      "type": "robbery",
+      "place": { "en": "Agias Sofias & Agias Theodoras", "el": "Αγίας Σοφίας & Αγίας Θεοδώρας" },
+      "coordinates": [22.94539, 40.63279],
+      "radiusM": 50,
+      "report": "https://www.thestival.gr/eidiseis/astynomika/thessaloniki-nearoi-listepsan-dyo-atom/"
+    },
+    {
+      "id": "skg-2026-08-25-2",
+      "date": "2026-08-25",
+      "type": "robbery",
+      "place": { "en": "Nikis Avenue at Aristotelous Square", "el": "Λεωφόρος Νίκης, στο ύψος της πλατείας Αριστοτέλους" },
+      "coordinates": [22.94077, 40.63178],
+      "radiusM": 80,
+      "report": "https://lawandorder.gr/thessaloniki-symmoria-listeve-perastikous-26-8/"
+    },
+    {
+      "id": "skg-2026-09-12",
+      "date": "2026-09-12",
+      "type": "robbery",
+      "place": { "en": "New Railway Station area", "el": "Περιοχή Νέου Σιδηροδρομικού Σταθμού" },
+      "coordinates": [22.9285, 40.645],
+      "radiusM": 120,
+      "report": "https://www.thestival.gr/eidiseis/astynomika/thessaloniki-22chronos-evgale-machairi-se/"
+    },
+    {
+      "id": "skg-2026-09-16",
+      "date": "2026-09-16",
+      "type": "assault",
+      "place": { "en": "Filippou, opposite the Roman Agora", "el": "Φιλίππου, απέναντι από τη Ρωμαϊκή Αγορά" },
+      "coordinates": [22.9458, 40.6377],
+      "radiusM": 100,
+      "report": "https://www.thestival.gr/eidiseis/astynomika/thessaloniki-aimatiro-epeisodio-me-ma/"
+    },
+    {
+      "id": "skg-2026-09-26",
+      "date": "2026-09-26",
+      "type": "robbery",
+      "place": { "en": "New Railway Station", "el": "Νέος Σιδηροδρομικός Σταθμός" },
+      "coordinates": [22.9285, 40.645],
+      "radiusM": 120,
+      "report": "https://www.thestival.gr/eidiseis/astynomika/thessaloniki-afairesan-me-chrisi-vias-ch/"
+    },
+    {
+      "id": "skg-2026-10-13",
+      "date": "2026-10-13",
+      "type": "attempted-robbery",
+      "place": { "en": "Papandreou & Venizelou, Neapoli", "el": "Παπανδρέου & Βενιζέλου, Νεάπολη" },
+      "coordinates": [22.94103, 40.65211],
+      "radiusM": 50,
+      "report": "https://lawandorder.gr/listeia-neapoli-thessalonikis-epithesi-machairi/"
+    },
+    {
+      "id": "skg-2026-11-11",
+      "date": "2026-11-11",
+      "type": "robbery",
+      "place": { "en": "New Railway Station area", "el": "Περιοχή Νέου Σιδηροδρομικού Σταθμού" },
+      "coordinates": [22.9285, 40.645],
+      "radiusM": 120,
+      "report": "https://www.thestival.gr/eidiseis/astynomika/thessaloniki-nearoi-me-apeili-machairi/"
+    },
+    {
+      "id": "skg-2026-12-22",
+      "date": "2026-12-22",
+      "type": "robbery",
+      "place": { "en": "Navarinou Square", "el": "Πλατεία Ναυαρίνου" },
+      "coordinates": [22.9487, 40.6307],
+      "radiusM": 80,
+      "report": "https://www.thestival.gr/eidiseis/astynomika/thessaloniki-dyo-nearoi-arpaxan-me-ti-v/"
+    }
+  ]
+}
