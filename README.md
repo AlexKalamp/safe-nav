@@ -18,7 +18,8 @@ SafeNav is free and open source (MIT licence), uses open data from OpenStreetMap
 - **Turn-by-turn directions** with spoken instructions in English or Greek, automatic rerouting,
   and a warning when you get close to a flagged area.
 - **Safety tools:** a button that calls 112, the European emergency number, and a one-time message
-  that tells someone where you are going and when you expect to arrive.
+  that tells someone where you are going and when you expect to arrive, plus a tip about
+  chain-snatching around stations.
 - **Saved and recent places**, a choice of start point, light and dark themes, and metric or
   imperial units.
 - **Walking or driving**, with options to avoid tolls, motorways and ferries.

@@ -52,6 +52,10 @@ export function SafetySheet({ position, trip, onClose }: Props) {
           {!trip.arrived && <Text style={[styles.hint, { color: colors.muted }]}>{t('shareHint')}</Text>}
         </>
       )}
+      <View style={[styles.tip, { backgroundColor: colors.warningSurface }]}>
+        <MaterialIcons name="lightbulb-outline" size={20} color={colors.warning} />
+        <Text style={[styles.tipText, { color: colors.warning }]}>{t('stationTip')}</Text>
+      </View>
     </BottomSheet>
   );
 }
@@ -62,5 +66,7 @@ const styles = StyleSheet.create({
   button: { height: 54, borderRadius: 27, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   call: { backgroundColor: '#B92F2F' },
   buttonText: { fontSize: 17, fontWeight: '700' },
+  tip: { flexDirection: 'row', gap: 10, borderRadius: 14, padding: 12, marginTop: 4 },
+  tipText: { flex: 1, fontSize: 14, lineHeight: 20 },
   hint: { fontSize: 14, marginTop: 8, marginBottom: 16, textAlign: 'center' },
 });

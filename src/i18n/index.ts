@@ -110,6 +110,8 @@ const en = {
   credits: 'Map data © OpenStreetMap contributors. Tiles by OpenFreeMap. Routing by openrouteservice.org, HeiGIT. Search by Geoapify or Nominatim.',
   safety: 'Safety',
   call112: 'Call 112',
+  // From a review of a year of Athens news reports, December 2026.
+  stationTip: 'In Athens, chain-snatching is often reported in and around metro and train stations. Keep chains and phones out of sight there.',
   callFailed: 'This device can’t place calls. Dial 112 from a phone.',
   yourPosition: 'Your position: {lat}, {lng}',
   shareTrip: 'Share my trip',
@@ -261,6 +263,7 @@ const el: Record<TranslationKey, string> = {
   credits: 'Δεδομένα χάρτη © συνεισφέροντες OpenStreetMap. Πλακίδια: OpenFreeMap. Δρομολόγηση: openrouteservice.org, HeiGIT. Αναζήτηση: Geoapify ή Nominatim.',
   safety: 'Ασφάλεια',
   call112: 'Κλήση 112',
+  stationTip: 'Στην Αθήνα αναφέρονται συχνά αρπαγές αλυσίδων μέσα και γύρω από σταθμούς μετρό και τρένου. Εκεί, κρατήστε αλυσίδες και κινητά σε σημείο που δεν φαίνονται.',
   callFailed: 'Αυτή η συσκευή δεν κάνει κλήσεις. Καλέστε το 112 από τηλέφωνο.',
   yourPosition: 'Η θέση σας: {lat}, {lng}',
   shareTrip: 'Κοινοποίηση διαδρομής',
