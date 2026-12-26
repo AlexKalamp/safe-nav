@@ -50,3 +50,7 @@ yarn-error.*
 
 # Copied from node_modules by npm run build:web
 public/maplibre-gl-worker.mjs
+
+# Built by scripts/build-street-data.ts
+/street-data/
+*.osm.pbf

@@ -1,5 +1,7 @@
-import { streetsQuery, unlitQuery } from '../../src/services/overpass/queries';
+import { MAX_UNLIT_WAYS, streetsQuery, unlitQuery } from '../../src/services/overpass/queries';
+import type { BBox4 } from '../../src/types';
 import incidents from './incidents.json';
+import { cellsForBox, cellsForLines, isCovered, type StreetKind } from './streetCells';
 
 /**
  * Holds the API keys for the app and caches street data. Coordinates pass through in request
@@ -79,7 +81,40 @@ async function autocomplete(url: URL, env: Env): Promise<Response> {
   return relay(await fetch(`${GEOAPIFY_URL}?${params}`));
 }
 
-async function streetData(request: Request, kind: string, context: Context): Promise<Response> {
+/** Cloudflare's free plan allows 50 requests per call; a longer trip goes to Overpass. */
+const MAX_CELLS = 45;
+
+interface Way {
+  id: number;
+  geometry: { lat: number; lon: number }[];
+}
+
+/** The unlit streets nearest the middle of the trip: each becomes an area for routing to avoid. */
+function nearestUnlit(text: string, [w, s, e, n]: BBox4): string {
+  const ways = [...new Map((JSON.parse(`[${text}]`) as Way[]).map((way) => [way.id, way])).values()];
+  const from = ({ geometry }: Way) => Math.min(...geometry.map((p) => Math.hypot(p.lon - (w + e) / 2, p.lat - (s + n) / 2)));
+  const near = ways.filter(({ geometry }) => geometry.some((p) => p.lon >= w && p.lon <= e && p.lat >= s && p.lat <= n));
+  return JSON.stringify(near.map((way) => ({ way, d: from(way) })).sort((a, b) => a.d - b.d).slice(0, MAX_UNLIT_WAYS).map(({ way }) => way)).slice(1, -1);
+}
+
+/** Street data from the files published with the site, or null when they do not cover the trip. */
+async function ownStreetData(kind: StreetKind, body: Record<string, unknown>, env: Env): Promise<Response | null> {
+  const { ASSETS } = env;
+  if (!ASSETS) return null;
+  // The query builders have already checked these.
+  const bbox = body.bbox as BBox4;
+  const cells = kind === 'streets' ? cellsForLines(kind, body.lines as number[][][]) : isCovered(bbox) ? cellsForBox(kind, bbox) : null;
+  if (!cells || cells.length > MAX_CELLS) return null;
+  const files = await Promise.all(cells.map((name) => ASSETS.fetch(new Request(`https://assets.invalid/street-data/${name}`))));
+  // A missing file comes back as the web app's page.
+  if (files.some((f) => !f.ok || !f.headers.get('Content-Type')?.startsWith('text/plain'))) return null;
+  const text = (await Promise.all(files.map((f) => f.text()))).filter(Boolean).join(',');
+  return new Response(`{"elements":[${kind === 'unlit' ? nearestUnlit(text, bbox) : text}]}`, {
+    headers: { 'Content-Type': 'application/json', 'X-Street-Data': 'own' },
+  });
+}
+
+async function streetData(request: Request, kind: StreetKind, env: Env, context: Context): Promise<Response> {
   const body = await readBody(request);
   let query: string;
   try {
@@ -87,6 +122,8 @@ async function streetData(request: Request, kind: string, context: Context): Pro
   } catch {
     return json(400, { error: 'Invalid request' });
   }
+  const own = body && (await ownStreetData(kind, body, env).catch(() => null));
+  if (own) return own;
 
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(query));
   const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -163,7 +200,7 @@ export default {
           return response;
         }
         if (request.method === 'POST' && area === 'overpass' && (name === 'unlit' || name === 'streets')) {
-          return await streetData(request, name, context);
+          return await streetData(request, name, env, context);
         }
       }
       return json(404, { error: 'Not found' });

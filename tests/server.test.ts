@@ -111,3 +111,43 @@ test('serves the incident database', async () => {
   assert.ok(typeof body === 'object' && body !== null && 'incidents' in body && Array.isArray(body.incidents) && body.incidents.length > 0);
   assert.equal(requests.length, 0);
 });
+
+const file = (text: string) => new Response(text, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+const street = (id: number, lon: number, lat = 40.6352) => JSON.stringify({ type: 'way', id, tags: { highway: 'footway', lit: 'no' }, geometry: [{ lat, lon }, { lat: lat + 0.001, lon }] });
+
+/** Asks for street data from a Worker that has its own files. */
+async function ask(path: string, body: unknown, files: (name: string) => Response) {
+  const asked: string[] = [];
+  let upstream = 0;
+  globalThis.fetch = async () => (upstream++, Response.json({ elements: [] }));
+  const env: Env = { ORS_API_KEY: 'k', GEOAPIFY_API_KEY: 'g', RATE_LIMITER: { limit: async () => ({ success: true }) }, ASSETS: { fetch: async (r) => (asked.push(new URL(r.url).pathname), files(new URL(r.url).pathname)) } };
+  const response = await worker.fetch(new Request(`https://safenav.test/api${path}`, post(body)), env, { waitUntil: () => undefined });
+  const { elements } = (await response.json()) as { elements: { id: number }[] };
+  return { ids: elements.map((e) => e.id), asked, upstream };
+}
+
+test('answers from its own street files, without Overpass', async () => {
+  // Two cells share street 1; 3 lies outside the box.
+  const unlit = await ask('/overpass/unlit', { bbox: [22.93, 40.62, 22.96, 40.645] }, (name) => file(name.includes('458_') ? `${street(1, 22.945)},${street(3, 22.905)}` : `${street(1, 22.945)},${street(2, 22.955)}`));
+  assert.deepEqual(unlit.ids.sort(), [1, 2]);
+  assert.equal(unlit.upstream, 0);
+  const streets = await ask('/overpass/streets', { lines: [[[22.9444, 40.6401], [22.9415, 40.6325]]] }, (name) => file(name.endsWith('_4063.txt') ? street(5, 22.944) : ''));
+  assert.equal(streets.ids[0], 5);
+  assert.equal(streets.upstream, 0);
+  assert.ok(streets.asked.length >= 2 && streets.asked.every((name) => name.startsWith('/street-data/streets/')));
+});
+
+test('keeps only the unlit streets nearest the trip', async () => {
+  const many = Array.from({ length: 400 }, (_, i) => street(i + 1, 22.945 + i * 0.00003)).join(',');
+  const { ids } = await ask('/overpass/unlit', { bbox: [22.93, 40.62, 22.96, 40.645] }, () => file(many));
+  assert.equal(ids.length, 150);
+  assert.equal(ids[0], 1);
+  assert.equal(ids.includes(400), false);
+});
+
+test('falls back to Overpass outside its cities or when files are missing', async () => {
+  const page = () => new Response('<html>', { headers: { 'Content-Type': 'text/html' } });
+  assert.equal((await ask('/overpass/unlit', { bbox: [22.93, 40.62, 22.96, 40.645] }, page)).upstream, 1);
+  const paris = await ask('/overpass/unlit', { bbox: [2.33, 48.84, 2.36, 48.86] }, page);
+  assert.deepEqual([paris.upstream, paris.asked.length], [1, 0]);
+});

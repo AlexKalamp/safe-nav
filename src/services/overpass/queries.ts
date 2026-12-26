@@ -2,8 +2,8 @@ import type { BBox4 } from '../../types';
 
 // Shared by the app and the proxy in server/, so the proxy never accepts raw Overpass queries.
 
-const UNLIT_HIGHWAYS = 'residential|living_street|unclassified|service|pedestrian|footway|path|steps';
-const MAX_UNLIT_WAYS = 150;
+export const UNLIT_HIGHWAYS = 'residential|living_street|unclassified|service|pedestrian|footway|path|steps';
+export const MAX_UNLIT_WAYS = 150;
 const MAX_BBOX_DEGREES = 0.27;
 const MAX_LINES = 6;
 export const MAX_LINE_POINTS = 60;

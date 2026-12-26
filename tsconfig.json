@@ -5,5 +5,5 @@
     "noUncheckedIndexedAccess": true,
     "types": []
   },
-  "exclude": ["node_modules", "tests", "server"]
+  "exclude": ["node_modules", "tests", "server", "scripts"]
 }

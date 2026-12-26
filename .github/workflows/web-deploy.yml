@@ -1,10 +1,13 @@
 # Builds the web app and publishes it, together with the API proxy, as one Cloudflare Worker.
-# Runs on every push to main, and from the Actions tab. Setup: README.md, "Web app".
+# Runs on every push to main, monthly for fresh street data, and from the Actions tab. From another
+# branch it only builds the street data. Setup: server/README.md.
 name: Web app deploy
 
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '23 2 2 * *'
   workflow_dispatch:
 
 permissions:
@@ -15,7 +18,49 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Streets and their lighting for the biggest cities, cut from the OpenStreetMap extract of Greece.
+  street-data:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      # Built once a month, or when the script changes, so Geofabrik is not asked on every push.
+      - name: Name this month's data
+        id: month
+        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          path: street-data
+          key: street-data-${{ steps.month.outputs.month }}-${{ hashFiles('scripts/build-street-data.ts', 'server/src/streetCells.ts') }}
+          restore-keys: street-data-
+
+      - uses: actions/setup-node@v7
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Build the street data
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+          npm ci
+          curl -fsSL --retry 5 --retry-all-errors -o greece.osm.pbf https://download.geofabrik.de/europe/greece-latest.osm.pbf
+          npx tsx scripts/build-street-data.ts greece.osm.pbf street-data
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: street-data
+          path: street-data
+          retention-days: 3
+
   deploy:
+    needs: street-data
+    # Without street data the site still works: the Worker then asks the public servers.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -69,6 +114,12 @@ jobs:
               exit 1
             fi
           done
+
+      - uses: actions/download-artifact@v8
+        if: steps.check.outputs.ready == 'true' && needs.street-data.result == 'success'
+        with:
+          name: street-data
+          path: dist/street-data
 
       - name: Publish to Cloudflare
         if: steps.check.outputs.ready == 'true'
