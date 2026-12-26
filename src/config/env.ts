@@ -1,7 +1,6 @@
 import { Platform } from 'react-native';
 
 // Expo inlines EXPO_PUBLIC_ variables only when they are read statically like this.
-const proxySearch = process.env.EXPO_PUBLIC_PROXY_SEARCH;
 const isWeb = Platform.OS === 'web';
 
 export const env = {
@@ -12,8 +11,5 @@ export const env = {
   apiBaseUrl: (process.env.EXPO_PUBLIC_API_BASE_URL || (isWeb ? '/api' : '')).replace(/\/+$/, ''),
   // A website sends its code to every visitor, so it never carries keys: the proxy adds them.
   orsApiKey: isWeb ? '' : (process.env.EXPO_PUBLIC_ORS_API_KEY ?? ''),
-  geoapifyApiKey: isWeb ? '' : (process.env.EXPO_PUBLIC_GEOAPIFY_API_KEY ?? ''),
-  /** False when the proxy has no Geoapify key, so search goes to Nominatim instead. */
-  proxySearch: proxySearch !== 'false',
   crimeFeedUrl: process.env.EXPO_PUBLIC_CRIME_FEED_URL ?? '',
 };

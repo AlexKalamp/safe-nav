@@ -23,7 +23,7 @@ function call(path: string, init: RequestInit = {}, upstream: () => Response = (
     requests.push(new Request(input, options));
     return upstream();
   };
-  const env: Env = { ORS_API_KEY: 'ors-secret', GEOAPIFY_API_KEY: 'geo-secret', RATE_LIMITER: { limit: async () => ({ success: allowed }) } };
+  const env: Env = { ORS_API_KEY: 'ors-secret', RATE_LIMITER: { limit: async () => ({ success: allowed }) } };
   const response = worker.fetch(new Request(`https://proxy.test${path}`, init), env, { waitUntil: () => undefined });
   return { response, requests };
 }
@@ -37,20 +37,23 @@ test('adds the routing key and relays upstream errors', async () => {
   assert.equal(requests[0]?.headers.get('Authorization'), 'ors-secret');
 });
 
-test('forwards only known search parameters', async () => {
-  const { response, requests } = call('/autocomplete?text=Rotonda&lang=el&apiKey=evil&extra=1');
+const typed = { text: 'Rotonda', language: 'el', near: [22.94493, 40.63518] };
+
+test('asks for suggestions with the key and only a rough position', async () => {
+  const { response, requests } = call('/suggest', post({ ...typed, size: 40 }));
   assert.equal((await response).status, 200);
-  const params = new URL(requests[0]!.url).searchParams;
-  assert.equal(params.get('apiKey'), 'geo-secret');
-  assert.equal(params.get('lang'), 'el');
-  assert.equal(params.has('extra'), false);
+  const { searchParams: params } = new URL(requests[0]!.url);
+  assert.equal(requests[0]!.headers.get('Authorization'), 'ors-secret');
+  assert.deepEqual([params.get('text'), params.get('lang'), params.get('size')], ['Rotonda', 'el', '6']);
+  assert.deepEqual([params.get('focus.point.lon'), params.get('focus.point.lat')], ['22.94', '40.64']);
 });
 
 test('rejects bad input and unknown paths without calling upstream', async () => {
   for (const [path, init] of [
     ['/directions/cycling', post({})],
     ['/directions/foot-walking', { method: 'POST', body: 'nope' }],
-    ['/autocomplete?text=a', {}],
+    ['/suggest', post({ ...typed, text: 'a' })],
+    ['/suggest', post({ ...typed, near: ['x', 1] })],
     ['/overpass/unlit', post({ bbox: [0, 0, 50, 50] })],
     ['/overpass/streets', post({ lines: [[['1);out;', 2], [1, 2]]] })],
     ['/overpass/raw', post({ data: 'x' })],
@@ -75,7 +78,7 @@ test('caches street data, but not Overpass time-outs', async () => {
 });
 
 test('enforces the rate limit', async () => {
-  const { response, requests } = call('/autocomplete?text=Rotonda', {}, undefined, false);
+  const { response, requests } = call('/suggest', post(typed), undefined, false);
   assert.equal((await response).status, 429);
   assert.equal(requests.length, 0);
 });
@@ -84,11 +87,11 @@ test('serves the web app, and the API under /api', async () => {
   const served: string[] = [];
   const assets = { fetch: async (request: Request) => (served.push(new URL(request.url).pathname), new Response('<html>')) };
   globalThis.fetch = async () => Response.json({ results: [] });
-  const env: Env = { ORS_API_KEY: 'k', GEOAPIFY_API_KEY: 'g', RATE_LIMITER: { limit: async () => ({ success: true }) }, ASSETS: assets };
+  const env: Env = { ORS_API_KEY: 'k', RATE_LIMITER: { limit: async () => ({ success: true }) }, ASSETS: assets };
   const get = (path: string) => worker.fetch(new Request(`https://safenav.test${path}`), env, { waitUntil: () => undefined });
 
   assert.equal(await (await get('/')).text(), '<html>');
-  assert.equal((await get('/api/autocomplete?text=Rotonda')).status, 200);
+  assert.equal((await get('/api/incidents')).status, 200);
   assert.equal((await get('/api/nothing')).status, 404);
   assert.deepEqual(served, ['/']);
 });
@@ -120,7 +123,7 @@ async function ask(path: string, body: unknown, files: (name: string) => Respons
   const asked: string[] = [];
   let upstream = 0;
   globalThis.fetch = async () => (upstream++, Response.json({ elements: [] }));
-  const env: Env = { ORS_API_KEY: 'k', GEOAPIFY_API_KEY: 'g', RATE_LIMITER: { limit: async () => ({ success: true }) }, ASSETS: { fetch: async (r) => (asked.push(new URL(r.url).pathname), files(new URL(r.url).pathname)) } };
+  const env: Env = { ORS_API_KEY: 'k', RATE_LIMITER: { limit: async () => ({ success: true }) }, ASSETS: { fetch: async (r) => (asked.push(new URL(r.url).pathname), files(new URL(r.url).pathname)) } };
   const response = await worker.fetch(new Request(`https://safenav.test/api${path}`, post(body)), env, { waitUntil: () => undefined });
   const { elements } = (await response.json()) as { elements: { id: number }[] };
   return { ids: elements.map((e) => e.id), asked, upstream };

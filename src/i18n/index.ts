@@ -2,7 +2,7 @@ import type { Language, Units } from '../types';
 
 const en = {
   searchPlaceholder: 'Where to?',
-  searchSubmitHint: 'Press Search on the keyboard to look up this address',
+  searchFor: 'Search for “{text}”',
   noResults: 'No places found. Try adding the city.',
   searchFailed: 'Search is unavailable. Check your connection and try again.',
   clear: 'Clear search',
@@ -135,7 +135,7 @@ const en = {
   dark: 'Dark',
   system: 'System',
   voice: 'Voice guidance',
-  credits: 'Map data © OpenStreetMap contributors. Tiles by OpenFreeMap. Routing by openrouteservice.org, HeiGIT. Search by Geoapify or Nominatim.',
+  credits: 'Map data © OpenStreetMap contributors. Tiles by OpenFreeMap. Routing and search by openrouteservice.org, HeiGIT. Search also by Nominatim.',
   safety: 'Safety',
   call112: 'Call 112',
   // From a review of a year of Athens news reports, December 2026.
@@ -183,7 +183,7 @@ export type TranslationKey = keyof typeof en;
 
 const el: Record<TranslationKey, string> = {
   searchPlaceholder: 'Πού πάτε;',
-  searchSubmitHint: 'Πατήστε Αναζήτηση στο πληκτρολόγιο για αυτή τη διεύθυνση',
+  searchFor: 'Αναζήτηση για «{text}»',
   noResults: 'Δεν βρέθηκαν μέρη. Δοκιμάστε να προσθέσετε την πόλη.',
   searchFailed: 'Η αναζήτηση δεν είναι διαθέσιμη. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά.',
   clear: 'Καθαρισμός αναζήτησης',
@@ -316,7 +316,7 @@ const el: Record<TranslationKey, string> = {
   dark: 'Σκούρο',
   system: 'Σύστημα',
   voice: 'Φωνητική καθοδήγηση',
-  credits: 'Δεδομένα χάρτη © συνεισφέροντες OpenStreetMap. Πλακίδια: OpenFreeMap. Δρομολόγηση: openrouteservice.org, HeiGIT. Αναζήτηση: Geoapify ή Nominatim.',
+  credits: 'Δεδομένα χάρτη © συνεισφέροντες OpenStreetMap. Πλακίδια: OpenFreeMap. Δρομολόγηση και αναζήτηση: openrouteservice.org, HeiGIT. Αναζήτηση και από το Nominatim.',
   safety: 'Ασφάλεια',
   call112: 'Κλήση 112',
   stationTip: 'Στην Αθήνα αναφέρονται συχνά αρπαγές αλυσίδων μέσα και γύρω από σταθμούς μετρό και τρένου. Εκεί, κρατήστε αλυσίδες και κινητά σε σημείο που δεν φαίνονται.',

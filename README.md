@@ -27,6 +27,7 @@ SafeNav is free and open source (MIT licence), uses open data from OpenStreetMap
 - **Safety tools:** a button that calls 112, the European emergency number, and a one-time message
   that tells someone where you are going and when you expect to arrive, plus a tip about
   chain-snatching around stations.
+- **Search suggestions as you type**, in Greek, English or Greek written in Latin letters.
 - **Saved and recent places**, a choice of start point, light and dark themes, and metric or
   imperial units.
 - **Walking or driving**, with options to avoid tolls, motorways and ferries.
@@ -58,7 +59,7 @@ The phone app keeps giving directions with the screen locked.
 
 ### Picking a destination
 
-Search for a place, or press and hold on the map (right-click on a computer) and choose Directions
+Type a place and pick a suggestion. If it isn't listed, tap Search for a wider search. Or press and hold on the map (right-click on a computer) and choose Directions
 here or Avoid this area. Tap an area you marked to stop avoiding it. Tap any other shaded area on
 the map to see why it is flagged, its source and when it was last updated.
 
@@ -95,8 +96,9 @@ area.
   passes them on to public [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) servers.
 - Opening the safety screen sends your position to the SafeNav server to find help nearby.
 - The SafeNav server does not keep logs of these requests.
-- Search text goes to [Geoapify](https://www.geoapify.com) through the SafeNav server, or directly
-  from your device to [Nominatim](https://nominatim.org).
+- While you type a place, the text and your position rounded to about 1 km go through the SafeNav
+  server to openrouteservice for suggestions. A full search sends the text from your device to
+  [Nominatim](https://nominatim.org).
 - Map images come from [OpenFreeMap](https://openfreemap.org), which sees which part of the map you
   are viewing.
 - Sharing a trip sends one message through your phone's share menu. SafeNav does not track you or
@@ -105,7 +107,7 @@ area.
 ## Development
 
 SafeNav is built with Expo (React Native) and TypeScript. Maps come from MapLibre and OpenFreeMap,
-routes from openrouteservice, and search from Geoapify or Nominatim.
+routes from openrouteservice, and search from openrouteservice and Nominatim.
 
 ### Running it
 
@@ -134,19 +136,17 @@ Settings are environment variables, listed in `.env.example`.
 | Variable | Purpose |
 | --- | --- |
 | `EXPO_PUBLIC_ORS_API_KEY` | openrouteservice key. Not needed when using the server. |
-| `EXPO_PUBLIC_GEOAPIFY_API_KEY` | Optional. Search as you type. Without it, search uses Nominatim and runs when you press Search. |
-| `EXPO_PUBLIC_API_BASE_URL` | The SafeNav server, e.g. `https://<your-worker>.workers.dev/api`. Replaces both keys. |
-| `EXPO_PUBLIC_PROXY_SEARCH` | `false` when the server has no Geoapify key. |
+| `EXPO_PUBLIC_API_BASE_URL` | The SafeNav server, e.g. `https://<your-worker>.workers.dev/api`. Replaces the key. |
 | `EXPO_PUBLIC_CRIME_FEED_URL` | Optional. A GeoJSON feed of flagged areas; see [Flagged areas](#flagged-areas). |
 
 Anything starting with `EXPO_PUBLIC_` is built into the app, where anyone can read it. Builds you
-share should use the server, which keeps the keys private.
+share should use the server, which keeps the key private.
 
 ### The server
 
 [server/](server/README.md) is a Cloudflare Worker that serves the web app and passes the app's
-requests on to openrouteservice, Geoapify and Overpass with the keys added. Its README explains how
-to deploy your own.
+requests on to openrouteservice, with the key added, and Overpass. Its README explains how to deploy
+your own.
 
 ### Project layout
 

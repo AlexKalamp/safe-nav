@@ -1,7 +1,7 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { geocoder, type Place } from '../services/routing';
+import { geocoder, MIN_SEARCH_LENGTH, suggester, type Place } from '../services/routing';
 import { useSettings } from '../state/settings';
 import { shadow } from '../theme';
 import { samePlace, type PlaceLists } from '../state/placesModel';
@@ -32,7 +32,10 @@ export function SearchBar(props: Props) {
   const [text, setText] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [state, setState] = useState<SearchState>('idle');
+  /** The text last given a full search, rather than suggestions while typing. */
+  const [submitted, setSubmitted] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
   // In a browser, pressing a result blurs the field before the press lands, which would hide the
   // list under the pointer. Hiding it a moment later lets the press through.
   const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -45,15 +48,19 @@ export function SearchBar(props: Props) {
     if (Platform.OS !== 'web') return setFocused(false);
     blurTimer.current = setTimeout(() => setFocused(false), 250);
   };
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const controller = useRef<AbortController | null>(null);
   const nearRef = useRef(near);
   nearRef.current = near;
 
   useEffect(() => setText(selected?.title ?? ''), [selected]);
 
-  const run = (query: string) => {
+  const run = (full: boolean) => {
+    const query = text.trim();
     controller.current?.abort();
-    if (query.trim().length < 3) {
+    clearTimeout(typingTimer.current);
+    setSubmitted(full ? text : null);
+    if (query.length < MIN_SEARCH_LENGTH) {
       setResults([]);
       setState('idle');
       return;
@@ -61,20 +68,25 @@ export function SearchBar(props: Props) {
     const current = new AbortController();
     controller.current = current;
     setState('loading');
-    geocoder
-      .search(query.trim(), { language: settings.language, near: nearRef.current, signal: current.signal })
+    (full ? geocoder : suggester)
+      .search(query, { language: settings.language, near: nearRef.current, signal: current.signal })
       .then((places) => {
         if (current.signal.aborted) return;
         setResults(places);
-        setState(places.length ? 'idle' : 'empty');
+        setState(places.length || !full ? 'idle' : 'empty');
       })
-      .catch(() => !current.signal.aborted && setState('error'));
+      .catch(() => {
+        if (current.signal.aborted) return;
+        // Without suggestions, the row for a full search is still there.
+        setResults([]);
+        setState(full ? 'error' : 'idle');
+      });
   };
 
   useEffect(() => {
-    if (!geocoder.supportsAutocomplete || !focused || text === selected?.title) return;
-    const timer = setTimeout(() => run(text), 300);
-    return () => clearTimeout(timer);
+    if (!focused || text === selected?.title || text === submitted) return;
+    typingTimer.current = setTimeout(() => run(false), 350);
+    return () => clearTimeout(typingTimer.current);
     // `run` reads the latest state; only typing should trigger a search.
   }, [text, focused]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -97,11 +109,11 @@ export function SearchBar(props: Props) {
           .map((place) => ({ place, icon: 'history' as const })),
       ]
     : results.map((place) => ({ place, icon: 'place' as const }));
-  const showList = focused && (rows.length > 0 || state !== 'idle' || (browsing && !!onMyLocation));
+  const canSearch = !browsing && text.trim().length >= MIN_SEARCH_LENGTH && (text !== submitted || state === 'error');
+  const showList = focused && (rows.length > 0 || canSearch || state !== 'idle' || (browsing && !!onMyLocation));
   const message =
     state === 'empty' ? t('noResults')
     : state === 'error' ? t('searchFailed')
-    : !geocoder.supportsAutocomplete && !browsing && text.trim().length >= 3 && results.length === 0 ? t('searchSubmitHint')
     : null;
 
   return (
@@ -110,11 +122,12 @@ export function SearchBar(props: Props) {
         <View style={[styles.bar, shadow, { backgroundColor: colors.surface }]}>
           <MaterialIcons name="search" size={22} color={colors.muted} />
           <TextInput
+            ref={input}
             value={text}
             onChangeText={setText}
             onFocus={onFocus}
             onBlur={onBlur}
-            onSubmitEditing={() => run(text)}
+            onSubmitEditing={() => run(true)}
             // Keep the field focused after Search, since the results list only shows while it is.
             submitBehavior="submit"
             blurOnSubmit={false}
@@ -135,6 +148,7 @@ export function SearchBar(props: Props) {
               onPress={() => {
                 controller.current?.abort();
                 setText('');
+                setSubmitted(null);
                 setResults([]);
                 setState('idle');
                 onClear();
@@ -161,7 +175,20 @@ export function SearchBar(props: Props) {
               ) : undefined
             }
             ListFooterComponent={
-              browsing && places.recent.length > 0 ? (
+              canSearch ? (
+                <Pressable
+                  onPress={() => {
+                    // In a browser the press takes the focus, and the list only shows with it.
+                    input.current?.focus();
+                    run(true);
+                  }}
+                  style={({ pressed }) => [styles.item, pressed && { backgroundColor: colors.raised }]}
+                  accessibilityRole="button"
+                >
+                  <MaterialIcons name="search" size={20} color={colors.primary} />
+                  <Text style={[styles.title, styles.itemText, { color: colors.primary }]} numberOfLines={1}>{t('searchFor', { text: text.trim() })}</Text>
+                </Pressable>
+              ) : browsing && places.recent.length > 0 ? (
                 <Pressable onPress={onClearRecent} style={styles.item} accessibilityRole="button">
                   <Text style={[styles.subtitle, { color: colors.primary }]}>{t('clearRecent')}</Text>
                 </Pressable>
@@ -194,7 +221,8 @@ const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 12, gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   bar: { flex: 1, height: 52, borderRadius: 26, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 10 },
-  input: { flex: 1, fontSize: 17, height: '100%' },
+  // Browsers give text fields a minimum width, which would push the clear button out of the bar.
+  input: { flex: 1, minWidth: 0, fontSize: 17, height: '100%', outlineWidth: 0, outlineStyle: 'solid' },
   list: { borderRadius: 18, maxHeight: 320, overflow: 'hidden', paddingVertical: 4 },
   message: { paddingHorizontal: 16, paddingVertical: 12, fontSize: 15 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },

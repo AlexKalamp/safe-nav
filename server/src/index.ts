@@ -1,16 +1,16 @@
 import { MAX_UNLIT_WAYS, streetsQuery, unlitQuery } from '../../src/services/overpass/queries';
 import { nearestHelp, type HelpPlace } from '../../src/services/help';
+import { suggestUrl } from '../../src/services/routing/suggestQuery';
 import type { BBox4 } from '../../src/types';
 import incidents from './incidents.json';
 import { cellsForBox, cellsForLines, cityAt, helpFile, isCovered, type StreetKind } from './streetCells';
 
 /**
- * Holds the API keys for the app and caches street data. Coordinates pass through in request
+ * Holds the API key for the app and caches street data. Coordinates pass through in request
  * bodies and are never logged; cache keys are hashes.
  */
 export interface Env {
   ORS_API_KEY: string;
-  GEOAPIFY_API_KEY: string;
   RATE_LIMITER: { limit(options: { key: string }): Promise<{ success: boolean }> };
   /** The web app from `npx expo export --platform web`. Absent when only the API is deployed. */
   ASSETS?: { fetch(request: Request): Promise<Response> };
@@ -21,7 +21,6 @@ export interface Context {
 }
 
 const ORS_URL = 'https://api.heigit.org/openrouteservice/v2/directions';
-const GEOAPIFY_URL = 'https://api.geoapify.com/v1/geocode/autocomplete';
 // The main Overpass server refuses connections from Cloudflare (errors 521/522), so public mirrors
 // of the same database are tried in turn, most reliable first (December 2026 tests). Each gets a
 // few seconds before the next one is asked.
@@ -33,7 +32,6 @@ const OVERPASS_URLS = [
 ];
 const OVERPASS_ATTEMPT_MS = 12_000;
 const PROFILES = new Set(['foot-walking', 'driving-car']);
-const SEARCH_PARAMS = ['text', 'lang', 'limit', 'format', 'filter', 'bias'];
 const MAX_BODY_BYTES = 300_000;
 const STREET_DATA_TTL_S = 86_400;
 const INCIDENTS_TTL_S = 3_600;
@@ -71,15 +69,16 @@ async function directions(request: Request, profile: string, env: Env): Promise<
   );
 }
 
-async function autocomplete(url: URL, env: Env): Promise<Response> {
-  const text = url.searchParams.get('text') ?? '';
-  if (text.length < 3 || text.length > 200) return json(400, { error: 'Invalid request' });
-  const params = new URLSearchParams({ apiKey: env.GEOAPIFY_API_KEY });
-  for (const name of SEARCH_PARAMS) {
-    const value = url.searchParams.get(name);
-    if (value) params.set(name, value);
+/** Places matching text that is still being typed. */
+async function suggest(request: Request, env: Env): Promise<Response> {
+  const body = await readBody(request);
+  let url: string;
+  try {
+    url = suggestUrl(body?.text, body?.language, body?.near);
+  } catch {
+    return json(400, { error: 'Invalid request' });
   }
-  return relay(await fetch(`${GEOAPIFY_URL}?${params}`));
+  return relay(await fetch(url, { headers: { Authorization: env.ORS_API_KEY, Accept: 'application/json' } }));
 }
 
 /** Cloudflare's free plan allows 50 requests per call; a longer trip goes to Overpass. */
@@ -213,7 +212,7 @@ export default {
     try {
       if (rest.length === 0) {
         if (request.method === 'POST' && area === 'directions' && name) return await directions(request, name, env);
-        if (request.method === 'GET' && area === 'autocomplete' && !name) return await autocomplete(url, env);
+        if (request.method === 'POST' && area === 'suggest' && !name) return await suggest(request, env);
         if (request.method === 'GET' && area === 'incidents' && !name) {
           const response = json(200, incidents);
           response.headers.set('Cache-Control', `public, max-age=${INCIDENTS_TTL_S}`);

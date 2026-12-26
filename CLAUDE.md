@@ -4,7 +4,7 @@
 - React Native (Expo) with TypeScript (strict mode, no `any`).
 - Map provider: `@maplibre/maplibre-react-native` using free OpenFreeMap vector tiles (`https://tiles.openfreemap.org/styles/liberty` for light mode, `https://tiles.openfreemap.org/styles/positron` or dark style for dark mode). No map API key required.
 - Routing engine: OpenRouteService (ORS) Directions API (`foot-walking` and `driving-car`) with native `options.avoid_polygons` support.
-- Geocoding / Search: Geoapify Autocomplete API (with Nominatim fallback).
+- Geocoding / Search: openrouteservice place search (Pelias) for suggestions while typing, Nominatim for a full search on submit.
 - Geospatial helpers: `@turf/turf` (for combining active polygons into a `MultiPolygon` for ORS and calculating zone proximity alerts).
 - Navigation & Audio: `expo-location`, `expo-speech` (English & Greek).
 

@@ -19,7 +19,7 @@ test('counts a place mapped twice once', () => {
 
 const ask = async (near: unknown, file: Response) => {
   const asked: string[] = [];
-  const env: Env = { ORS_API_KEY: '', GEOAPIFY_API_KEY: '', RATE_LIMITER: { limit: async () => ({ success: true }) }, ASSETS: { fetch: async (r) => (asked.push(new URL(r.url).pathname), file) } };
+  const env: Env = { ORS_API_KEY: '', RATE_LIMITER: { limit: async () => ({ success: true }) }, ASSETS: { fetch: async (r) => (asked.push(new URL(r.url).pathname), file) } };
   const response = await worker.fetch(new Request('https://safenav.test/api/help', { method: 'POST', body: JSON.stringify({ near }) }), env, { waitUntil: () => undefined });
   return { status: response.status, body: (await response.json()) as unknown, asked };
 };

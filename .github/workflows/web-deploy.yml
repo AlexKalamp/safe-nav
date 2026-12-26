@@ -68,7 +68,6 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       ORS_API_KEY: ${{ secrets.EXPO_PUBLIC_ORS_API_KEY }}
-      GEOAPIFY_API_KEY: ${{ secrets.EXPO_PUBLIC_GEOAPIFY_API_KEY }}
     steps:
       - name: Check the secrets
         id: check
@@ -105,16 +104,12 @@ jobs:
         env:
           EXPO_PUBLIC_CRIME_FEED_URL: ${{ secrets.EXPO_PUBLIC_CRIME_FEED_URL }}
         run: |
-          # Without a Geoapify key on the proxy, search goes to Nominatim instead.
-          if [ -z "$GEOAPIFY_API_KEY" ]; then export EXPO_PUBLIC_PROXY_SEARCH=false; fi
           npm run build:web
           # Every visitor downloads the site's code, so no key may end up in it.
-          for key in "$ORS_API_KEY" "$GEOAPIFY_API_KEY"; do
-            if [ -n "$key" ] && grep -rqF "$key" dist; then
-              echo "::error::An API key ended up in the web app. Not deployed."
-              exit 1
-            fi
-          done
+          if grep -rqF "$ORS_API_KEY" dist; then
+            echo "::error::An API key ended up in the web app. Not deployed."
+            exit 1
+          fi
 
       - uses: actions/download-artifact@v8
         if: steps.check.outputs.ready == 'true' && needs.street-data.result == 'success'
@@ -129,6 +124,3 @@ jobs:
           npx --yes wrangler@4 deploy
           # Stored by Cloudflare and only readable by the Worker.
           printf '%s' "$ORS_API_KEY" | npx --yes wrangler@4 secret put ORS_API_KEY
-          if [ -n "$GEOAPIFY_API_KEY" ]; then
-            printf '%s' "$GEOAPIFY_API_KEY" | npx --yes wrangler@4 secret put GEOAPIFY_API_KEY
-          fi

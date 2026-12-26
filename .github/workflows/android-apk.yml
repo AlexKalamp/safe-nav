@@ -30,19 +30,15 @@ jobs:
       EXPO_PUBLIC_CRIME_FEED_URL: ${{ secrets.EXPO_PUBLIC_CRIME_FEED_URL }}
       # Not compiled in unless no server is given; also used to check that none leaked.
       ORS_KEY: ${{ secrets.EXPO_PUBLIC_ORS_API_KEY }}
-      GEOAPIFY_KEY: ${{ secrets.EXPO_PUBLIC_GEOAPIFY_API_KEY }}
     steps:
       - name: Choose how the app reaches routing
         id: routing
         run: |
           if [ -n "$EXPO_PUBLIC_API_BASE_URL" ]; then
-            # The server holds the keys. Without a Geoapify key there, search uses Nominatim.
-            [ -n "$GEOAPIFY_KEY" ] || echo "EXPO_PUBLIC_PROXY_SEARCH=false" >> "$GITHUB_ENV"
             echo "keys_inside=false" >> "$GITHUB_OUTPUT"
           elif [ -n "$ORS_KEY" ]; then
             echo "::warning::No server given, so the API keys are built into the app. Share it only with people you trust."
             echo "EXPO_PUBLIC_ORS_API_KEY=$ORS_KEY" >> "$GITHUB_ENV"
-            echo "EXPO_PUBLIC_GEOAPIFY_API_KEY=$GEOAPIFY_KEY" >> "$GITHUB_ENV"
             echo "keys_inside=true" >> "$GITHUB_OUTPUT"
           else
             echo "::error::Give the api_base_url input, or add the EXPO_PUBLIC_ORS_API_KEY secret."
@@ -103,12 +99,10 @@ jobs:
             exit 1
           }
           if [ -n "$EXPO_PUBLIC_API_BASE_URL" ]; then
-            for key in "$ORS_KEY" "$GEOAPIFY_KEY"; do
-              if [ -n "$key" ] && grep -aqF "$key" bundle.bin; then
-                echo "::error::An API key ended up in the app although it uses the server."
-                exit 1
-              fi
-            done
+            if [ -n "$ORS_KEY" ] && grep -aqF "$ORS_KEY" bundle.bin; then
+              echo "::error::An API key ended up in the app although it uses the server."
+              exit 1
+            fi
           fi
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/[0-9]*.0.0 | sort -V | tail -1)/apksigner"
           if [ -n "$KEYSTORE_BASE64" ]; then
