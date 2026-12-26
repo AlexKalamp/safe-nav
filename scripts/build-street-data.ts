@@ -75,11 +75,15 @@ async function readCity(file: string, seen: Set<string>) {
 
 async function main() {
   fs.writeFileSync(path.join(work, 'export.json'), JSON.stringify({ linear_tags: true, area_tags: false }));
-  fs.writeFileSync(path.join(work, 'extracts.json'), JSON.stringify({ directory: work, extracts: Object.entries(STREET_CITIES).map(([name, bbox]) => ({ output: `${name}.osm.pbf`, bbox })) }));
   osmium('tags-filter', source!, 'w/highway', 'n/amenity', 'n/shop', '-o', path.join(work, 'all.osm.pbf'), '--overwrite');
-  osmium('extract', '-c', path.join(work, 'extracts.json'), path.join(work, 'all.osm.pbf'), '--overwrite');
   const seen = new Set<string>();
-  for (const name of Object.keys(STREET_CITIES)) await readCity(path.join(work, `${name}.osm.pbf`), seen);
+  // One city at a time: cutting them all at once needs more memory than a GitHub runner has.
+  for (const [name, box] of Object.entries(STREET_CITIES)) {
+    const city = path.join(work, `${name}.osm.pbf`);
+    osmium('extract', '-b', box.join(','), '-o', city, path.join(work, 'all.osm.pbf'), '--overwrite');
+    await readCity(city, seen);
+    console.log(`${name}: ${seen.size} streets and places so far, ${Math.round(process.memoryUsage().rss / 1e6)} MB`);
+  }
   // An empty or cut-off extract must not replace good data.
   if (counts.streets < Number(process.env.MIN_STREETS ?? 50_000)) throw new Error(`Only ${counts.streets} streets found`);
 
