@@ -1,0 +1,47 @@
+# Temporary: tries place search with the openrouteservice key. Removed after the test.
+name: Search test
+on:
+  push:
+    branches: [main-jiloo7]
+permissions: {}
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      ORS_KEY: ${{ secrets.EXPO_PUBLIC_ORS_API_KEY }}
+    steps:
+      - shell: python
+        run: |
+          import json, math, os, time, urllib.error, urllib.parse, urllib.request
+          T, A, P, H = (22.9449, 40.6352), (23.7348, 37.9755), (21.735, 38.246), (25.133, 35.339)
+          # what is typed, focus, where it should be, how close counts (m)
+          Q = [('Λευκός Πύρ', T, (22.9484, 40.6264), 200), ('Lefkos Pyr', T, (22.9484, 40.6264), 200), ('White Tow', T, (22.9484, 40.6264), 200),
+               ('Αριστοτέλ', T, (22.9411, 40.6325), 500), ('Aristotel', T, (22.9411, 40.6325), 500), ('Ladadik', T, (22.9372, 40.6352), 300),
+               ('Καμάρα', T, (22.9518, 40.6322), 300), ('Rotund', T, (22.9529, 40.6333), 200), ('Εγνατία 100', T, (22.946, 40.635), 1200),
+               ('Τσιμισκή 50', T, (22.9425, 40.6332), 700), ('Tsimiski 50', T, (22.9425, 40.6332), 700), ('Ιπποκράτειο', T, (22.9596, 40.6147), 500),
+               ('Σύνταγμ', A, (23.7348, 37.9755), 400), ('Syntag', A, (23.7348, 37.9755), 400), ('Μοναστηρ', A, (23.7256, 37.9764), 400),
+               ('Akropol', A, (23.7262, 37.9715), 500), ('Ερμού 20', A, (23.7325, 37.9762), 600), ('Πατησίων 76', A, (23.7315, 37.992), 900),
+               ('Omonoia', A, (23.7280, 37.9841), 400), ('Εξάρχει', A, (23.7345, 37.9865), 600), ('Βικτώρι', A, (23.7302, 37.9930), 400),
+               ('Πλατεία Γεωργίου', P, (21.7352, 38.2463), 400), ('Λιοντάρια', H, (25.1331, 35.3393), 400), ('Volos', T, (22.9430, 39.3610), 4000)]
+          good = top = 0; times = []
+          for text, f, want, near in Q:
+              q = urllib.parse.urlencode({'text': text, 'boundary.country': 'GR', 'focus.point.lon': f[0], 'focus.point.lat': f[1], 'size': 5})
+              r = urllib.request.Request('https://api.heigit.org/pelias/v1/autocomplete?' + q, headers={'Authorization': os.environ['ORS_KEY'], 'Accept': 'application/json'})
+              t = time.time()
+              try:
+                  with urllib.request.urlopen(r, timeout=20) as x:
+                      d = json.load(x); limits = {k: v for k, v in x.headers.items() if 'limit' in k.lower()}
+              except urllib.error.HTTPError as e:
+                  print(text, 'HTTP', e.code, e.read()[:200]); time.sleep(2); continue
+              times.append(time.time() - t)
+              rows = []
+              for p in d['features']:
+                  c = p['geometry']['coordinates']
+                  rows.append((math.hypot((c[0] - want[0]) * 85000, (c[1] - want[1]) * 111195), p['properties'].get('label', '')[:60], p['properties'].get('layer')))
+              hit = next((i + 1 for i, x in enumerate(rows) if x[0] <= near), 0)
+              good += hit > 0; top += hit == 1
+              print(f"{'OK  #' + str(hit) if hit else 'MISS   '} {text} | " + ' || '.join(f'{n} [{l}, {round(m)} m]' for m, n, l in rows[:3]), flush=True)
+              time.sleep(1.5)
+          print(f'RESULT found {good}/{len(Q)}, first {top}/{len(Q)}')
+          if times: print(f'time median {sorted(times)[len(times)//2]:.2f}s max {max(times):.2f}s', limits)
