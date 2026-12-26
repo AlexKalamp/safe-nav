@@ -64,9 +64,9 @@ SafeNav is a planning aid, not a guarantee of safety. Use your own judgement, an
 emergency.
 
 - **Lighting data is incomplete.** Most streets in OpenStreetMap have no lighting information, so
-  the app shows how much of each route is not recorded. Lighting data comes from free public
-  servers that are often busy. When they don't answer in time, routes are planned without it and
-  the app says so.
+  the app shows how much of each route is not recorded. For the ten biggest Greek
+  cities it is stored with the app and refreshed monthly. Elsewhere it comes from free public servers
+  that are often busy; when they don't answer in time, the app says so and plans without it.
 - **Reported crimes are a small part of what happens.** They come from news reports of the past 12
   months that name an exact place, which most don't. News covers some areas more than others, so a
   route with no reports is not proven safe. Each one links to its report. Official statistics for

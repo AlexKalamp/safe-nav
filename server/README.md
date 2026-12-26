@@ -64,10 +64,17 @@ it lists, add the ones that fit, set `updated`, and run `npm test`.
 
 ## Street data
 
-The main Overpass server refuses connections from Cloudflare, so the Worker tries public mirrors
-in turn (`OVERPASS_URLS` in `src/index.ts`). They are free and often busy. When every mirror fails,
-the error lists each one's reason, and the app plans routes without that data.
+Lighting, street types and places come from OpenStreetMap. For the ten biggest Greek cities
+(`STREET_CITIES` in `src/streetCells.ts`) the Worker answers from its own files, marked with the
+header `X-Street-Data: own`. The "Web app deploy" workflow builds them once a month from Geofabrik's
+extract of Greece and publishes them with the site. By hand, with `osmium-tool` installed:
 
-A successful answer is cached for a day, and the Worker finishes slow requests after the app has
-stopped waiting, so a second try in the same area is usually quick. The `X-Overpass-Server` header
-names the mirror that answered.
+```bash
+npx tsx scripts/build-street-data.ts greece-latest.osm.pbf   # after npm run build:web
+```
+
+Everywhere else, on very long walks, or without the files, the Worker asks public Overpass mirrors in
+turn (`OVERPASS_URLS` in `src/index.ts`). They are free and often busy. When every mirror fails, the
+error lists each one's reason, and the app plans routes without that data. A successful answer is
+cached for a day, and `X-Overpass-Server` names the mirror. The main Overpass server refuses
+connections from Cloudflare.
