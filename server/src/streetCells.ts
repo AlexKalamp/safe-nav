@@ -24,6 +24,11 @@ const CELLS_PER_DEGREE: Record<StreetKind, number> = { unlit: 20, streets: 100 }
 /** About 45 m, so places beside a route in the next cell are included. */
 const LINE_MARGIN = 0.0005;
 
+/** One file per city: places to get help are few, and the nearest can be far away. */
+export const helpFile = (city: string) => `help/${city}.txt`;
+export const cityAt = (lng: number, lat: number): string | null =>
+  Object.entries(STREET_CITIES).find(([, [w, s, e, n]]) => lng >= w && lng <= e && lat >= s && lat <= n)?.[0] ?? null;
+
 export const isCovered = ([w, s, e, n]: BBox4): boolean =>
   Object.values(STREET_CITIES).some((c) => w >= c[0] && s >= c[1] && e <= c[2] && n <= c[3]);
 

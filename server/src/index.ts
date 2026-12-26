@@ -1,7 +1,8 @@
 import { MAX_UNLIT_WAYS, streetsQuery, unlitQuery } from '../../src/services/overpass/queries';
+import { nearestHelp, type HelpPlace } from '../../src/services/help';
 import type { BBox4 } from '../../src/types';
 import incidents from './incidents.json';
-import { cellsForBox, cellsForLines, isCovered, type StreetKind } from './streetCells';
+import { cellsForBox, cellsForLines, cityAt, helpFile, isCovered, type StreetKind } from './streetCells';
 
 /**
  * Holds the API keys for the app and caches street data. Coordinates pass through in request
@@ -97,6 +98,26 @@ function nearestUnlit(text: string, [w, s, e, n]: BBox4): string {
   return JSON.stringify(near.map((way) => ({ way, d: from(way) })).sort((a, b) => a.d - b.d).slice(0, MAX_UNLIT_WAYS).map(({ way }) => way)).slice(1, -1);
 }
 
+/** One of the files published with the site, or null when it is missing. */
+async function ownFile(assets: NonNullable<Env['ASSETS']>, name: string): Promise<string | null> {
+  const file = await assets.fetch(new Request(`https://assets.invalid/street-data/${name}`));
+  // A missing file comes back as the web app's page.
+  return file.ok && file.headers.get('Content-Type')?.startsWith('text/plain') ? file.text() : null;
+}
+
+/** The nearest places to get help. A POST, so the position does not end up in a URL. */
+async function help(request: Request, env: Env): Promise<Response> {
+  const near = (await readBody(request))?.near;
+  if (!Array.isArray(near)) return json(400, { error: 'Invalid request' });
+  const [lng, lat]: unknown[] = near;
+  if (typeof lng !== 'number' || typeof lat !== 'number') return json(400, { error: 'Invalid request' });
+  const city = cityAt(lng, lat);
+  if (!city) return json(200, { covered: false, places: [] });
+  const text = env.ASSETS && (await ownFile(env.ASSETS, helpFile(city)));
+  if (!text) return json(502, { error: 'Places unavailable' });
+  return json(200, { covered: true, places: nearestHelp(JSON.parse(`[${text}]`) as HelpPlace[], [lng, lat]) });
+}
+
 /** Street data from the files published with the site, or null when they do not cover the trip. */
 async function ownStreetData(kind: StreetKind, body: Record<string, unknown>, env: Env): Promise<Response | null> {
   const { ASSETS } = env;
@@ -105,10 +126,9 @@ async function ownStreetData(kind: StreetKind, body: Record<string, unknown>, en
   const bbox = body.bbox as BBox4;
   const cells = kind === 'streets' ? cellsForLines(kind, body.lines as number[][][]) : isCovered(bbox) ? cellsForBox(kind, bbox) : null;
   if (!cells || cells.length > MAX_CELLS) return null;
-  const files = await Promise.all(cells.map((name) => ASSETS.fetch(new Request(`https://assets.invalid/street-data/${name}`))));
-  // A missing file comes back as the web app's page.
-  if (files.some((f) => !f.ok || !f.headers.get('Content-Type')?.startsWith('text/plain'))) return null;
-  const text = (await Promise.all(files.map((f) => f.text()))).filter(Boolean).join(',');
+  const texts = await Promise.all(cells.map((name) => ownFile(ASSETS, name)));
+  if (texts.includes(null)) return null;
+  const text = texts.filter(Boolean).join(',');
   return new Response(`{"elements":[${kind === 'unlit' ? nearestUnlit(text, bbox) : text}]}`, {
     headers: { 'Content-Type': 'application/json', 'X-Street-Data': 'own' },
   });
@@ -199,6 +219,7 @@ export default {
           response.headers.set('Cache-Control', `public, max-age=${INCIDENTS_TTL_S}`);
           return response;
         }
+        if (request.method === 'POST' && area === 'help' && !name) return await help(request, env);
         if (request.method === 'POST' && area === 'overpass' && (name === 'unlit' || name === 'streets')) {
           return await streetData(request, name, env, context);
         }
