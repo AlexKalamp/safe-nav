@@ -12,6 +12,11 @@ test('finds the nearest help of each kind', () => {
   assert.ok(Math.abs(near[2]!.distanceM - 84) < 2, String(near[2]!.distanceM));
 });
 
+test('counts a place mapped twice once', () => {
+  const twice = [place('police', 'building', 22.95), place('police', 'point', 22.9502), place('police', 'other', 22.97)];
+  assert.deepEqual(nearestHelp(twice, [22.94, 40.63]).map((p) => p.name.en), ['building', 'other']);
+});
+
 const ask = async (near: unknown, file: Response) => {
   const asked: string[] = [];
   const env: Env = { ORS_API_KEY: '', GEOAPIFY_API_KEY: '', RATE_LIMITER: { limit: async () => ({ success: true }) }, ASSETS: { fetch: async (r) => (asked.push(new URL(r.url).pathname), file) } };

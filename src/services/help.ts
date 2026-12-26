@@ -16,6 +16,9 @@ export interface HelpPlace {
   hours: string;
 }
 
+/** Closer together than this, two places of a kind are usually one place mapped twice. */
+const SAME_PLACE_M = 40;
+
 export interface NearbyHelp extends HelpPlace {
   distanceM: number;
 }
@@ -25,7 +28,15 @@ export function nearestHelp(places: HelpPlace[], from: LngLat): NearbyHelp[] {
   const near = places
     .map((place) => ({ ...place, distanceM: Math.round(distance(from, place.coordinates, { units: 'meters' })) }))
     .sort((a, b) => a.distanceM - b.distanceM);
-  return HELP_KINDS.flatMap((kind) => near.filter((p) => p.kind === kind).slice(0, HOW_MANY[kind]));
+  return HELP_KINDS.flatMap((kind) => {
+    const chosen: NearbyHelp[] = [];
+    for (const place of near) {
+      if (chosen.length === HOW_MANY[kind]) break;
+      const isNew = chosen.every((c) => distance(c.coordinates, place.coordinates, { units: 'meters' }) > SAME_PLACE_M);
+      if (place.kind === kind && isNew) chosen.push(place);
+    }
+    return chosen;
+  });
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
