@@ -24,7 +24,8 @@ interface Options {
 
 /** Runs one navigation session while mounted. Options are read once, at the start of the trip. */
 export function useNavigation(options: Options) {
-  useKeepAwake();
+  // Ending a trip fails to release the lock where the browser never granted it.
+  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
   const callbacks = useRef(options);
   callbacks.current = options;
 

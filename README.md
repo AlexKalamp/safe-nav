@@ -14,12 +14,16 @@ SafeNav is free and open source (MIT licence), uses open data from OpenStreetMap
 - **Reported crimes along the way:** on walking routes, SafeNav asks about each reported street
   robbery or assault you would pass, and can go around that spot for this trip. It covers Athens,
   Piraeus and Thessaloniki, with a few reports from Patras, Heraklion, Volos and Rhodes.
+- **Reported crimes on the map:** red dots show where they were reported. Tap one for the date and
+  the report.
 - **Your own areas to avoid:** press and hold on the map to mark one, and routes go around it.
 - **Better-lit walks:** after dark, walking routes up to 10 km are compared by how much of each
   street has recorded lighting, how much is on main roads, and how many shops and services are
   nearby.
 - **Turn-by-turn directions** with spoken instructions in English or Greek, automatic rerouting,
   and a warning when you get close to a flagged area.
+- **Nearest help:** the safety screen lists the closest police, hospital, pharmacies and station in
+  the ten biggest Greek cities, with directions in one tap.
 - **Safety tools:** a button that calls 112, the European emergency number, and a one-time message
   that tells someone where you are going and when you expect to arrive, plus a tip about
   chain-snatching around stations.
@@ -71,6 +75,8 @@ emergency.
   months that name an exact place, which most don't. News covers some areas more than others, so a
   route with no reports is not proven safe. Each one links to its report. Official statistics for
   Greece are published by region, which is too coarse for routing.
+- **Nearest help may be closed.** The places come from OpenStreetMap, which often has no opening hours
+  and doesn't say which hospitals take emergencies.
 - **Shops and services** are counted from OpenStreetMap. The app does not know whether they are
   open.
 - **Detours have limits.** Routes that avoid areas are available for trips up to 150 km in a
@@ -85,8 +91,10 @@ area.
   When you plan a route, the shapes to avoid near it are sent along with it.
 - To plan a route, your start and end points are sent through the SafeNav server to
   [openrouteservice](https://openrouteservice.org). For lighting and street data, the area and route of
-  your trip are sent to public [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) servers.
-  The SafeNav server does not keep logs of these requests.
+  your trip go to the SafeNav server. Outside the ten biggest Greek cities, and on very long walks, it
+  passes them on to public [Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) servers.
+- Opening the safety screen sends your position to the SafeNav server to find help nearby.
+- The SafeNav server does not keep logs of these requests.
 - Search text goes to [Geoapify](https://www.geoapify.com) through the SafeNav server, or directly
   from your device to [Nominatim](https://nominatim.org).
 - Map images come from [OpenFreeMap](https://openfreemap.org), which sees which part of the map you

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_CENTER, DEFAULT_ZOOM, MAP_STYLES } from '../config/map';
 import { useSettings } from '../state/settings';
 import { RISK_COLORS } from '../theme';
-import { FOCUS_ZOOM, boundsOf, focusCenter, type MapCanvasProps } from './mapShared';
+import { FOCUS_ZOOM, INCIDENT_COLOR, boundsOf, focusCenter, incidentPoints, type MapCanvasProps } from './mapShared';
 import type { LngLat } from '../types';
 
 // The browser version of MapCanvas.tsx, drawn with MapLibre GL JS. Same props, same layers.
@@ -69,6 +69,7 @@ interface Overlay {
   routes: FeatureCollection<LineString>;
   destination: FeatureCollection<Point>;
   traveled: FeatureCollection<LineString>;
+  incidents: FeatureCollection<Point>;
   user: FeatureCollection<Point>;
   isDark: boolean;
   colors: { safest: string; lit: string; fastest: string; primary: string };
@@ -116,6 +117,19 @@ function addOverlay(map: maplibregl.Map, data: Overlay) {
     paint: { 'line-color': data.isDark ? '#5A6670' : '#A3ADB7', 'line-width': 6 },
   });
 
+  map.addSource('incidents', { type: 'geojson', data: data.incidents });
+  map.addLayer({
+    id: 'incident-dot',
+    type: 'circle',
+    source: 'incidents',
+    paint: {
+      'circle-radius': ['case', ['>', ['get', 'count'], 1], 11, 8],
+      'circle-color': INCIDENT_COLOR,
+      'circle-stroke-width': 2.5,
+      'circle-stroke-color': '#FFFFFF',
+    },
+  });
+
   map.addSource('destination', { type: 'geojson', data: data.destination });
   map.addLayer({
     id: 'destination-dot',
@@ -152,7 +166,7 @@ function addOverlay(map: maplibregl.Map, data: Overlay) {
 
 export function MapCanvas(props: MapCanvasProps) {
   const { zones, routes, selected, destination, showUser, navigating, fitKey, recenterKey, userPosition } = props;
-  const { traveled, following, overviewKey, focus } = props;
+  const { traveled, following, overviewKey, focus, incidentSpots } = props;
   const { isDark, colors } = useSettings();
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -190,6 +204,7 @@ export function MapCanvas(props: MapCanvasProps) {
     () => pointData(showUser ? userPosition : null, { navigating, bearing: heading }),
     [showUser, userPosition, navigating, heading],
   );
+  const incidentData = useMemo(() => incidentPoints(incidentSpots), [incidentSpots]);
   const traveledData = useMemo(() => lineData(navigating ? traveled : []), [navigating, traveled]);
 
   const overlay = useRef<Overlay | null>(null);
@@ -198,6 +213,7 @@ export function MapCanvas(props: MapCanvasProps) {
     routes: routeData,
     destination: destinationData,
     traveled: traveledData,
+    incidents: incidentData,
     user: userData,
     isDark,
     colors: { safest: colors.safest, lit: colors.lit, fastest: colors.fastest, primary: colors.primary },
@@ -216,12 +232,24 @@ export function MapCanvas(props: MapCanvasProps) {
     mapRef.current = map;
     map.on('style.load', () => overlay.current && addOverlay(map, overlay.current));
 
+    // A finger is wider than the mark, so look a little around it.
+    const incidentAt = ({ x, y }: { x: number; y: number }): string | null => {
+      const id: unknown = map.queryRenderedFeatures([[x - 10, y - 10], [x + 10, y + 10]], { layers: ['incident-dot'] })[0]?.properties.id;
+      return typeof id === 'string' ? id : null;
+    };
+    map.on('click', (event: MapMouseEvent) => {
+      const id = map.getLayer('incident-dot') && incidentAt(event.point);
+      if (id) callbacks.current.onIncidentPress(id);
+    });
     map.on('click', 'zone-fill', (event: MapLayerMouseEvent) => {
+      if (incidentAt(event.point)) return;
       const id: unknown = event.features?.[0]?.properties.id;
       if (typeof id === 'string') callbacks.current.onZonePress(id);
     });
-    map.on('mouseenter', 'zone-fill', () => (map.getCanvas().style.cursor = 'pointer'));
-    map.on('mouseleave', 'zone-fill', () => (map.getCanvas().style.cursor = ''));
+    for (const layer of ['zone-fill', 'incident-dot']) {
+      map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'));
+      map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''));
+    }
 
     // A right-click on a computer, a long press on a phone: both pick a destination.
     const choose = (lngLat: maplibregl.LngLat) => callbacks.current.onLongPress([lngLat.lng, lngLat.lat]);
@@ -267,11 +295,12 @@ export function MapCanvas(props: MapCanvasProps) {
       ['routes', routeData],
       ['destination', destinationData],
       ['traveled', traveledData],
+      ['incidents', incidentData],
       ['user', userData],
     ];
     for (const [id, data] of sources) map.getSource<GeoJSONSource>(id)?.setData(data);
     map.setPaintProperty('route-line', 'line-color', ['match', ['get', 'kind'], 'safest', colors.safest, 'lit', colors.lit, colors.fastest]);
-  }, [zoneData, routeData, destinationData, traveledData, userData, colors]);
+  }, [zoneData, routeData, destinationData, traveledData, incidentData, userData, colors]);
 
   useEffect(() => {
     const bounds = boundsOf(routes);

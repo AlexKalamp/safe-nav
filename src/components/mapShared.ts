@@ -1,5 +1,6 @@
-import type { Position } from 'geojson';
+import type { FeatureCollection, Point, Position } from 'geojson';
 import type { AvoidanceZone } from '../services/avoidance/types';
+import type { Incident } from '../services/incidents';
 import type { EvaluatedRoute } from '../services/routing/types';
 import type { BBox4, LngLat } from '../types';
 
@@ -26,10 +27,23 @@ export interface MapCanvasProps {
   onUserPan: () => void;
   /** A point to bring into view above a sheet, close enough to see a marked area. */
   focus: LngLat | null;
+  /** Places with reported crimes, each a list of what was reported there. */
+  incidentSpots: Incident[][];
+  onIncidentPress: (id: string) => void;
   onLongPress: (lngLat: LngLat) => void;
   onZonePress: (id: string) => void;
 }
 
+
+export const INCIDENT_COLOR = '#B92F2F';
+
+/** One point per place, named after its newest incident. */
+export const incidentPoints = (spots: Incident[][]): FeatureCollection<Point> => ({
+  type: 'FeatureCollection',
+  features: spots.flatMap(([newest, ...others]) => (newest
+    ? [{ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: newest.coordinates }, properties: { id: newest.id, count: others.length + 1 } }]
+    : [])),
+});
 
 export const FOCUS_ZOOM = 14.5;
 const FOCUS_OFFSET_PX = 200;

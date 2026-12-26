@@ -40,6 +40,7 @@ needs the repository secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and
 | `POST /api/directions/foot-walking` or `/driving-car` | openrouteservice directions |
 | `GET /api/autocomplete?text=…` | Geoapify autocomplete |
 | `GET /api/incidents` | None: the database in `src/incidents.json` |
+| `POST /api/help` with `{ "near": [lng, lat] }` | None: the nearest police, hospital, pharmacies and station, in the cities below |
 | `POST /api/overpass/unlit` with `{ "bbox": [w, s, e, n] }` | Streets tagged `lit=no` |
 | `POST /api/overpass/streets` with `{ "lines": [[[lng, lat], …]] }` | Streets and places along routes |
 
@@ -64,7 +65,7 @@ it lists, add the ones that fit, set `updated`, and run `npm test`.
 
 ## Street data
 
-Lighting, street types and places come from OpenStreetMap. For the ten biggest Greek cities
+Lighting, street types, places and nearest help come from OpenStreetMap. For the ten biggest Greek cities
 (`STREET_CITIES` in `src/streetCells.ts`) the Worker answers from its own files, marked with the
 header `X-Street-Data: own`. The "Web app deploy" workflow builds them once a month from Geofabrik's
 extract of Greece and publishes them with the site. By hand, with `osmium-tool` installed:

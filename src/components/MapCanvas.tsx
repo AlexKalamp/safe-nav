@@ -5,11 +5,11 @@ import { StyleSheet } from 'react-native';
 import { DEFAULT_CENTER, DEFAULT_ZOOM, MAP_STYLES } from '../config/map';
 import { useSettings } from '../state/settings';
 import { RISK_COLORS } from '../theme';
-import { FOCUS_ZOOM, boundsOf, focusCenter, type MapCanvasProps } from './mapShared';
+import { FOCUS_ZOOM, INCIDENT_COLOR, boundsOf, focusCenter, incidentPoints, type MapCanvasProps } from './mapShared';
 
 export function MapCanvas(props: MapCanvasProps) {
   const { zones, routes, selected, destination, showUser, navigating, fitKey, recenterKey, userPosition, onLongPress, onZonePress } = props;
-  const { traveled, following, overviewKey, focus, onUserPan } = props;
+  const { traveled, following, overviewKey, focus, onUserPan, incidentSpots, onIncidentPress } = props;
   const tracking = navigating && following;
   const { isDark, colors } = useSettings();
   const camera = useRef<CameraRef>(null);
@@ -39,6 +39,7 @@ export function MapCanvas(props: MapCanvasProps) {
     camera.current?.flyTo({ center: userPosition, zoom: 15, duration: 600 });
   }, [recenterKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const incidentData = useMemo(() => incidentPoints(incidentSpots), [incidentSpots]);
   const zoneData = useMemo<FeatureCollection>(() => ({ type: 'FeatureCollection', features: zones }), [zones]);
   const routeData = useMemo<FeatureCollection<LineString>>(
     () => ({
@@ -141,6 +142,26 @@ export function MapCanvas(props: MapCanvasProps) {
           type="line"
           layout={{ 'line-cap': 'round', 'line-join': 'round' }}
           paint={{ 'line-color': isDark ? '#5A6670' : '#A3ADB7', 'line-width': 6 }}
+        />
+      </GeoJSONSource>
+
+      <GeoJSONSource
+        id="incidents"
+        data={incidentData}
+        onPress={(event) => {
+          const id: unknown = event.nativeEvent.features[0]?.properties?.id;
+          if (typeof id === 'string') onIncidentPress(id);
+        }}
+      >
+        <Layer
+          id="incident-dot"
+          type="circle"
+          paint={{
+            'circle-radius': ['case', ['>', ['get', 'count'], 1], 11, 8],
+            'circle-color': INCIDENT_COLOR,
+            'circle-stroke-width': 2.5,
+            'circle-stroke-color': '#FFFFFF',
+          }}
         />
       </GeoJSONSource>
 

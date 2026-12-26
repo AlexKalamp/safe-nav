@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { env } from '../config/env';
 import type { AvoidanceZone } from '../services/avoidance';
 import { fetchJson } from '../services/http';
-import { incidentsOnRoute, incidentToZone, isAvoidable, isCovered, isCurrent, parseIncidents, type Incident, type IncidentData } from '../services/incidents';
+import { groupBySpot, incidentsOnRoute, incidentToZone, isAvoidable, isCovered, isCurrent, parseIncidents, type Incident, type IncidentData } from '../services/incidents';
 import type { EvaluatedRoute } from '../services/routing';
 import type { Language, LngLat } from '../types';
 
@@ -95,5 +95,8 @@ export function useIncidents({ enabled, language, tripId }: Options) {
     [answers, current],
   );
 
-  return { incidentZones, check, countOn, answer };
+  /** Every place with a current report, for the map. */
+  const spots = useMemo(() => groupBySpot(current), [current]);
+
+  return { spots, incidentZones, check, countOn, answer };
 }

@@ -4,7 +4,7 @@ import data from '../server/src/incidents.json';
 import { createTranslate } from '../src/i18n';
 import { filterActiveZones } from '../src/services/avoidance/engine';
 import { describeZones } from '../src/services/avoidance/explain';
-import { incidentsOnRoute, incidentToZone, isAvoidable, isCovered, isCurrent, parseIncidents, type Incident } from '../src/services/incidents';
+import { groupBySpot, incidentsOnRoute, incidentToZone, isAvoidable, isCovered, isCurrent, parseIncidents, type Incident } from '../src/services/incidents';
 
 const incident = (id: string, lng: number, date = '2026-12-01'): Incident => ({
   id, date, type: 'robbery', place: { en: `Place ${id}`, el: `Σημείο ${id}` }, coordinates: [lng, 40.64], radiusM: 50, report: 'https://example.com/a',
@@ -40,6 +40,11 @@ test('forgets incidents after 12 months', () => {
 test('finds incidents on a route in the order it passes them', () => {
   const off = { ...incident('off', 22.94), coordinates: [22.94, 40.641] as [number, number] }; // 111 m away
   assert.deepEqual(incidentsOnRoute([incident('late', 22.955), off, incident('early', 22.935)], eastward).map((i) => i.id), ['early', 'late']);
+});
+
+test('groups incidents at the same place, newest first', () => {
+  const spots = groupBySpot([incident('a', 22.94, '2026-01-01'), incident('b', 22.95, '2026-02-01'), incident('c', 22.94, '2026-03-01')]);
+  assert.deepEqual(spots.map((s) => s.map((i) => i.id)), [['c', 'a'], ['b']]);
 });
 
 test('a spot at either end of the trip cannot be avoided', () => {

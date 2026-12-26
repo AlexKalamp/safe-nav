@@ -3,8 +3,8 @@ import type { Language, LngLat } from '../types';
 
 export const HELP_KINDS = ['police', 'hospital', 'pharmacy', 'station'] as const;
 export type HelpKind = (typeof HELP_KINDS)[number];
-/** Pharmacies keep shop hours, so a second one is offered. */
-const HOW_MANY: Record<HelpKind, number> = { police: 1, hospital: 1, pharmacy: 2, station: 1 };
+/** The nearest pharmacy or police office may be closed, so a second one is offered. */
+const HOW_MANY: Record<HelpKind, number> = { police: 2, hospital: 1, pharmacy: 2, station: 1 };
 
 /** A place to get help, from OpenStreetMap. */
 export interface HelpPlace {

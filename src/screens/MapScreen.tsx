@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton } from '../components/IconButton';
 import { MapCanvas } from '../components/MapCanvas';
 import { IncidentPrompt } from '../components/IncidentPrompt';
+import { IncidentSheet } from '../components/IncidentSheet';
 import { NavigationOverlay } from '../components/NavigationOverlay';
 import { PointSheet } from '../components/PointSheet';
 import { RouteSheet } from '../components/RouteSheet';
@@ -20,7 +21,8 @@ import { usePlaces } from '../hooks/usePlaces';
 import { useTrip } from '../hooks/useTrip';
 import type { TranslationKey } from '../i18n';
 import type { AvoidanceZone } from '../services/avoidance';
-import { incidentToZone } from '../services/incidents';
+import type { NearbyHelp } from '../services/help';
+import { incidentToZone, type Incident } from '../services/incidents';
 import type { Fix, RerouteResult } from '../services/navigation/session';
 import { prepareRoute, splitRoute } from '../services/navigation/progress';
 import { unlockSpeech } from '../services/navigation/unlockSpeech';
@@ -32,6 +34,8 @@ import { shadow } from '../theme';
 import type { LngLat } from '../types';
 import { SettingsScreen } from './SettingsScreen';
 
+const NO_SPOTS: Incident[][] = [];
+
 export function MapScreen() {
   const { settings, t, colors } = useSettings();
   const insets = useSafeAreaInsets();
@@ -42,7 +46,7 @@ export function MapScreen() {
   /** Where the current trip goes, so answers about it are forgotten when it changes. */
   const [tripId, setTripId] = useState<string | null>(null);
   const incidents = useIncidents({ enabled: settings.mode === 'walking', language: settings.language, tripId });
-  const { incidentZones } = incidents;
+  const { incidentZones, spots } = incidents;
   const ownZones = useMemo(() => [...markedZones, ...incidentZones], [markedZones, incidentZones]);
   const trip = useTrip(settings, settings.lighting === 'on' || (settings.lighting === 'auto' && night), ownZones);
   const { places, toggleSaved, addRecent, clearRecent } = usePlaces();
@@ -50,6 +54,8 @@ export function MapScreen() {
   const [customOrigin, setCustomOrigin] = useState<Place | null>(null);
   const [choosingOrigin, setChoosingOrigin] = useState(false);
   const [zoneId, setZoneId] = useState<string | null>(null);
+  /** The newest incident at the marked place being looked at. */
+  const [spotId, setSpotId] = useState<string | null>(null);
   /** A point pressed on the map, and the size of the area being marked there, if any. */
   const [pressed, setPressed] = useState<LngLat | null>(null);
   const [markRadiusM, setMarkRadiusM] = useState<number | null>(null);
@@ -176,6 +182,7 @@ export function MapScreen() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (safetyOpen) setSafetyOpen(false);
       else if (pressed) closePoint();
+      else if (spotId) setSpotId(null);
       else if (zoneId) setZoneId(null);
       else if (navRoute) endNavigation();
       else if (choosingOrigin) setChoosingOrigin(false);
@@ -184,7 +191,7 @@ export function MapScreen() {
       return true;
     });
     return () => sub.remove();
-  }, [choosingOrigin, closePoint, closeTrip, destination, endNavigation, navRoute, pressed, safetyOpen, zoneId]);
+  }, [choosingOrigin, closePoint, closeTrip, destination, endNavigation, navRoute, pressed, safetyOpen, spotId, zoneId]);
 
   const setPoint = (place: Place) => {
     if (choosingOrigin) {
@@ -209,6 +216,13 @@ export function MapScreen() {
     const asked = question ? [incidentToZone(question.incident, settings.language)] : [];
     return [...shown, ...asked, ...(preview ? [preview] : [])];
   }, [activeZones, preview, question, settings.language, showZones]);
+  const goToHelp = (place: NearbyHelp, title: string) => {
+    if (navRoute) endNavigation();
+    setSafetyOpen(false);
+    setCustomOrigin(null);
+    setDestination({ id: place.coordinates.join(','), title, subtitle: '', coordinates: place.coordinates });
+  };
+  const spot = spots.find(([newest]) => newest?.id === spotId) ?? null;
   const zone = activeZones.find((z) => z.properties.id === zoneId) ?? null;
 
   return (
@@ -235,10 +249,21 @@ export function MapScreen() {
           if (navRoute) return;
           if (choosingOrigin) return setPoint(droppedPin(lngLat));
           setZoneId(null);
+          setSpotId(null);
           setMarkRadiusM(null);
           setPressed(lngLat);
         }}
-        onZonePress={(id) => !navRoute && !pressed && setZoneId(id)}
+        incidentSpots={showZones && !navRoute ? spots : NO_SPOTS}
+        onIncidentPress={(id) => {
+          if (navRoute || pressed) return;
+          setZoneId(null);
+          setSpotId(id);
+        }}
+        onZonePress={(id) => {
+          if (navRoute || pressed) return;
+          setSpotId(null);
+          setZoneId(id);
+        }}
       />
 
       {navRoute ? (
@@ -263,6 +288,7 @@ export function MapScreen() {
           position={here}
           safetyOpen={safetyOpen}
           onSafetyChange={setSafetyOpen}
+          onGoToHelp={goToHelp}
           onEnd={endNavigation}
         />
       ) : (
@@ -316,7 +342,7 @@ export function MapScreen() {
             </View>
           )}
 
-          {destination && origin && !choosingOrigin && !pressed && (
+          {destination && origin && !choosingOrigin && !pressed && !spot && (
             <RouteSheet
               destinationName={destination.title}
               originName={customOrigin?.title ?? null}
@@ -364,6 +390,7 @@ export function MapScreen() {
               onClose={() => setZoneId(null)}
             />
           )}
+          {spot && !pressed && <IncidentSheet incidents={spot} onClose={() => setSpotId(null)} />}
           {pressed && (
             <PointSheet
               radiusM={markRadiusM}
@@ -381,7 +408,7 @@ export function MapScreen() {
               onClose={closePoint}
             />
           )}
-          {safetyOpen && <SafetySheet position={here} trip={null} onClose={() => setSafetyOpen(false)} />}
+          {safetyOpen && <SafetySheet position={here} trip={null} onGo={goToHelp} onClose={() => setSafetyOpen(false)} />}
         </>
       )}
 
@@ -403,6 +430,7 @@ interface ActiveNavigationProps {
   position: LngLat | null;
   safetyOpen: boolean;
   onSafetyChange: (open: boolean) => void;
+  onGoToHelp: (place: NearbyHelp, name: string) => void;
   onEnd: () => void;
   /** Metres travelled along the current route. */
   onProgress: (alongM: number) => void;
@@ -412,7 +440,7 @@ interface ActiveNavigationProps {
 }
 
 function ActiveNavigation(props: ActiveNavigationProps) {
-  const { destination, position, safetyOpen, onSafetyChange, onEnd, onProgress, following, onRecenter, onOverview, ...options } = props;
+  const { destination, position, safetyOpen, onSafetyChange, onGoToHelp, onEnd, onProgress, following, onRecenter, onOverview, ...options } = props;
   const { settings, update, t } = useSettings();
   const navigation = useNavigation({ ...options, settings, t });
   const { progress, route } = navigation;
@@ -441,6 +469,7 @@ function ActiveNavigation(props: ActiveNavigationProps) {
             remainingS: progress?.remainingS ?? route.durationS,
             arrived: progress?.arrived ?? false,
           }}
+          onGo={onGoToHelp}
           onClose={() => onSafetyChange(false)}
         />
       )}

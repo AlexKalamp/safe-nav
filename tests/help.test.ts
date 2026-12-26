@@ -8,8 +8,8 @@ const places = [place('pharmacy', 'far', 22.96), place('pharmacy', 'near', 22.94
 
 test('finds the nearest help of each kind', () => {
   const near = nearestHelp(places, [22.94, 40.63]);
-  assert.deepEqual(near.map((p) => p.name.en), ['P1', 'near', 'middle', 'S']);
-  assert.ok(Math.abs(near[1]!.distanceM - 84) < 2, String(near[1]!.distanceM));
+  assert.deepEqual(near.map((p) => p.name.en), ['P1', 'P2', 'near', 'middle', 'S']);
+  assert.ok(Math.abs(near[2]!.distanceM - 84) < 2, String(near[2]!.distanceM));
 });
 
 const ask = async (near: unknown, file: Response) => {

@@ -80,6 +80,16 @@ export function incidentsOnRoute(incidents: Incident[], route: LineString): Inci
     .map(({ incident }) => incident);
 }
 
+/** Incidents at the same place, newest first. The map shows one mark for each place. */
+export function groupBySpot(incidents: Incident[]): Incident[][] {
+  const spots = new Map<string, Incident[]>();
+  for (const incident of [...incidents].sort((a, b) => b.date.localeCompare(a.date))) {
+    const key = incident.coordinates.join();
+    spots.set(key, [...(spots.get(key) ?? []), incident]);
+  }
+  return [...spots.values()];
+}
+
 /** The spot as an area routes go around. Slightly wider, so a detour does not still count as passing. */
 export const incidentToZone = ({ id, type, place, coordinates, radiusM, date, report }: Incident, language: Language): AvoidanceZone => ({
   type: 'Feature',
